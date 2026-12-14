@@ -179,6 +179,19 @@ h2{margin:0;font-size:clamp(22px,3vw,28px);letter-spacing:-.5px}
 .report-msg.ok{color:#4ade80}
 .report-msg.error{color:#f87171}
 body.modal-open{overflow:hidden}
+
+/* ANNOUNCEMENT MODAL */
+.announcement-modal{z-index:210}
+.announcement-box{width:min(560px,100%)}
+.announcement-kicker{margin:0 42px 10px 0;color:var(--gold);font-size:11px;font-weight:900;letter-spacing:2px;text-transform:uppercase}
+.announcement-badge{display:inline-block;margin:0 0 12px;padding:5px 10px;border:1px solid currentColor;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:1px}
+.announcement-badge.urgent{color:#fca5a5;background:rgba(248,113,113,.1)}
+.announcement-badge.important{color:var(--gold-light);background:rgba(232,189,104,.1)}
+.announcement-badge.info{color:#7cc4ff;background:rgba(124,196,255,.1)}
+.announcement-title{margin:0;padding-right:34px;font-size:clamp(22px,5vw,30px);line-height:1.2;overflow-wrap:anywhere}
+.announcement-message{margin:16px 0 0;color:#e2e8f0;font-size:15px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.announcement-meta{margin:18px 0 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.12);color:var(--muted);font-size:12px;line-height:1.6}
+.announcement-close{margin-top:18px}
 .ep-report{padding:10px 13px;border:1px solid #34445a;border-radius:7px;background:#192a40;color:#e5d4ad;font-size:11px;font-weight:900;white-space:nowrap;cursor:pointer;transition:border-color .2s,transform .2s}
 .ep-report:hover{border-color:var(--gold-dark);transform:translateY(-1px)}
 
@@ -480,6 +493,20 @@ body::before,body::after{will-change:transform}
   </div>
 </div>
 <!-- END REPORT A PROBLEM -->
+<!-- ANNOUNCEMENT MODAL -->
+<div class="report-modal announcement-modal hidden" id="announcementModal" role="dialog" aria-modal="true" aria-labelledby="announcementTitle" aria-describedby="announcementMessage">
+  <div class="report-box announcement-box">
+    <button type="button" class="report-close" id="announcementCloseTop" aria-label="Close announcement">✕</button>
+    <p class="announcement-kicker">KaiFlix Announcement</p>
+    <span class="announcement-badge info" id="announcementType">INFO</span>
+    <h2 class="announcement-title" id="announcementTitle"></h2>
+    <p class="announcement-message" id="announcementMessage"></p>
+    <p class="announcement-meta" id="announcementMeta"></p>
+    <button type="button" class="report-submit announcement-close" id="announcementClose">Close</button>
+  </div>
+</div>
+<!-- END ANNOUNCEMENT MODAL -->
+
 
 <script>
 "use strict";
@@ -1152,6 +1179,180 @@ document.addEventListener("keydown", event => {
 });
 rDesc.addEventListener("input", updateReportCount);
 reportForm.addEventListener("submit", submitReport);
+
+
+/* ANNOUNCEMENT MODAL */
+const announcementModal = document.getElementById("announcementModal");
+const announcementType = document.getElementById("announcementType");
+const announcementTitle = document.getElementById("announcementTitle");
+const announcementMessage = document.getElementById("announcementMessage");
+const announcementMeta = document.getElementById("announcementMeta");
+const announcementClose = document.getElementById("announcementClose");
+const announcementCloseTop = document.getElementById("announcementCloseTop");
+const ANNOUNCEMENT_DISMISSED_KEY = "kaiflixDismissedAnnouncements";
+const ANNOUNCEMENT_TYPE_LABELS = {
+  urgent: "URGENT",
+  important: "IMPORTANT",
+  info: "INFO"
+};
+let activeAnnouncement = null;
+let announcementPreviouslyFocused = null;
+
+function readDismissedAnnouncements() {
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(ANNOUNCEMENT_DISMISSED_KEY) || "{}"
+    );
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function rememberDismissedAnnouncement(announcement) {
+  if (!announcement) return;
+
+  try {
+    const dismissed = readDismissedAnnouncements();
+    dismissed[String(announcement.id)] = Number(announcement.version) || 1;
+
+    const entries = Object.entries(dismissed).slice(-100);
+    window.localStorage.setItem(
+      ANNOUNCEMENT_DISMISSED_KEY,
+      JSON.stringify(Object.fromEntries(entries))
+    );
+  } catch (error) {
+    // Local Storage may be unavailable. The announcement simply remains
+    // eligible on a later visit; the website must keep working either way.
+  }
+}
+
+function isAnnouncementDismissed(announcement) {
+  const dismissed = readDismissedAnnouncements();
+  return Number(dismissed[String(announcement.id)]) ===
+    (Number(announcement.version) || 1);
+}
+
+function formatAnnouncementDate(value) {
+  if (!value) return "";
+  const text = String(value).trim();
+  const normalized = text.includes("T") ? text : text.replace(" ", "T");
+  const hasTimezone = /(?:Z|[+-]\d\d:?\d\d)$/i.test(normalized);
+  const date = new Date(hasTimezone ? normalized : normalized + "Z");
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+}
+
+function showAnnouncement(announcement) {
+  const type = Object.prototype.hasOwnProperty.call(
+    ANNOUNCEMENT_TYPE_LABELS,
+    announcement.type
+  ) ? announcement.type : "info";
+
+  activeAnnouncement = announcement;
+  announcementPreviouslyFocused = document.activeElement;
+
+  // Announcement content is always rendered as text, never as HTML.
+  announcementType.className = "announcement-badge " + type;
+  announcementType.textContent = ANNOUNCEMENT_TYPE_LABELS[type];
+  announcementTitle.textContent = String(announcement.title || "");
+  announcementMessage.textContent = String(announcement.message || "");
+
+  const published = formatAnnouncementDate(announcement.published_at);
+  announcementMeta.textContent = published
+    ? "Published " + published + " • Published by KaiFlix Admin"
+    : "Published by KaiFlix Admin";
+
+  announcementModal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  announcementClose.focus();
+}
+
+function closeAnnouncement() {
+  if (!activeAnnouncement) return;
+
+  rememberDismissedAnnouncement(activeAnnouncement);
+  activeAnnouncement = null;
+  announcementModal.classList.add("hidden");
+
+  if (reportModal.classList.contains("hidden")) {
+    document.body.classList.remove("modal-open");
+  }
+
+  if (
+    announcementPreviouslyFocused &&
+    announcementPreviouslyFocused !== document.body &&
+    typeof announcementPreviouslyFocused.focus === "function"
+  ) {
+    announcementPreviouslyFocused.focus();
+  }
+  announcementPreviouslyFocused = null;
+}
+
+function waitForAnnouncementSlot(announcement) {
+  const introRunning = document.body.classList.contains("intro-running");
+  const reportOpen = !reportModal.classList.contains("hidden");
+
+  if (introRunning || reportOpen) {
+    window.setTimeout(() => waitForAnnouncementSlot(announcement), 350);
+    return;
+  }
+
+  // Only one announcement is shown during a page load. Another eligible
+  // announcement can appear on a later visit after this one is dismissed.
+  showAnnouncement(announcement);
+}
+
+async function loadAnnouncement() {
+  try {
+    const data = await api("/api/announcements/active");
+    const announcements = getRows(data, "announcements").filter(item =>
+      item &&
+      Number.isSafeInteger(Number(item.id)) &&
+      typeof item.title === "string" &&
+      item.title.trim() &&
+      typeof item.message === "string" &&
+      item.message.trim()
+    );
+    const next = announcements.find(item => !isAnnouncementDismissed(item));
+
+    if (next) waitForAnnouncementSlot(next);
+  } catch (error) {
+    // Announcements must never break the catalog if the API is unavailable.
+    console.warn("KaiFlix announcement could not be loaded.", error);
+  }
+}
+
+announcementClose.addEventListener("click", closeAnnouncement);
+announcementCloseTop.addEventListener("click", closeAnnouncement);
+announcementModal.addEventListener("click", event => {
+  if (event.target === announcementModal) closeAnnouncement();
+});
+document.addEventListener("keydown", event => {
+  if (announcementModal.classList.contains("hidden")) return;
+
+  if (event.key === "Escape") {
+    closeAnnouncement();
+    return;
+  }
+
+  if (event.key === "Tab") {
+    const focusable = [announcementCloseTop, announcementClose];
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+});
+
+loadAnnouncement();
 
 function setBreadcrumb(items) {
   breadcrumb.replaceChildren();

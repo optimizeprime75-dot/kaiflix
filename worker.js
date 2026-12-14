@@ -297,6 +297,181 @@ async function hashVisitor(request) {
     .join("");
 }
 
+
+/* ============================================================
+   ANNOUNCEMENT SYSTEM
+   - Visitors may only READ active published announcements.
+   - Creating, editing, publishing, unpublishing, deleting and
+     listing admin announcement records needs the Admin Password.
+   ============================================================ */
+
+const ANNOUNCEMENT_TYPES = ["urgent", "important", "info"];
+const ANNOUNCEMENT_STATUSES = ["draft", "published"];
+const ANNOUNCEMENT_MAX_BODY_BYTES = 10000;
+
+function parseAnnouncementDate(value, label) {
+  if (value === undefined || value === null || value === "") {
+    return { value: null, time: null };
+  }
+
+  if (typeof value !== "string") {
+    return { error: label + " must be a valid date and time" };
+  }
+
+  const time = Date.parse(value.trim());
+
+  if (!Number.isFinite(time)) {
+    return { error: label + " must be a valid date and time" };
+  }
+
+  return {
+    value: new Date(time).toISOString().slice(0, 19).replace("T", " "),
+    time,
+  };
+}
+
+function storedAnnouncementDateTime(value) {
+  if (!value) return null;
+
+  const text = String(value).trim();
+  const normalized = text.includes("T") ? text : text.replace(" ", "T");
+  const hasTimezone = /(?:Z|[+-]\d\d:?\d\d)$/i.test(normalized);
+  const time = Date.parse(hasTimezone ? normalized : normalized + "Z");
+
+  return Number.isFinite(time) ? time : null;
+}
+
+function validateAnnouncement(body) {
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const message =
+    typeof body.message === "string" ? body.message.trim() : "";
+  const type =
+    body.type === undefined
+      ? "info"
+      : typeof body.type === "string"
+        ? body.type.trim().toLowerCase()
+        : "";
+  const status =
+    body.status === undefined
+      ? "draft"
+      : typeof body.status === "string"
+        ? body.status.trim().toLowerCase()
+        : "";
+
+  if (!title || title.length > 160) {
+    return {
+      error: "Announcement title is required and must be at most 160 characters",
+    };
+  }
+
+  if (!message || message.length > 2000) {
+    return {
+      error:
+        "Announcement message is required and must be at most 2000 characters",
+    };
+  }
+
+  if (!ANNOUNCEMENT_TYPES.includes(type)) {
+    return { error: "Announcement type must be urgent, important or info" };
+  }
+
+  if (!ANNOUNCEMENT_STATUSES.includes(status)) {
+    return { error: "Announcement status must be draft or published" };
+  }
+
+  const published = parseAnnouncementDate(
+    body.published_at,
+    "Publication date"
+  );
+  if (published.error) return published;
+
+  const expires = parseAnnouncementDate(body.expires_at, "Expiration date");
+  if (expires.error) return expires;
+
+  if (
+    published.time !== null &&
+    expires.time !== null &&
+    expires.time <= published.time
+  ) {
+    return { error: "Expiration date must be after the publication date" };
+  }
+
+  if (
+    status === "published" &&
+    expires.time !== null &&
+    expires.time <= Date.now() &&
+    (published.time === null || published.time <= Date.now())
+  ) {
+    return { error: "Expiration date has already passed" };
+  }
+
+  return {
+    value: {
+      title,
+      message,
+      type,
+      status,
+      published_at: published.value,
+      expires_at: expires.value,
+    },
+  };
+}
+
+async function readAnnouncementBody(request, required = true) {
+  const declaredSize = Number(request.headers.get("Content-Length") || 0);
+
+  if (declaredSize > ANNOUNCEMENT_MAX_BODY_BYTES) {
+    return { error: "Request is too large", status: 413 };
+  }
+
+  let text;
+
+  try {
+    text = await request.text();
+  } catch {
+    return { error: "Invalid JSON body", status: 400 };
+  }
+
+  if (new TextEncoder().encode(text).length > ANNOUNCEMENT_MAX_BODY_BYTES) {
+    return { error: "Request is too large", status: 413 };
+  }
+
+  if (!text.trim()) {
+    return required
+      ? { error: "Invalid JSON body", status: 400 }
+      : { body: {} };
+  }
+
+  try {
+    const body = JSON.parse(text);
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return { error: "Invalid JSON body", status: 400 };
+    }
+
+    return { body };
+  } catch {
+    return { error: "Invalid JSON body", status: 400 };
+  }
+}
+
+async function getAnnouncement(db, id) {
+  return db.prepare(
+    `SELECT id, title, message, type, status, version,
+            created_at, updated_at, published_at, expires_at
+     FROM announcements
+     WHERE id = ?`
+  ).bind(id).first();
+}
+
+function isMissingAnnouncementsTable(error) {
+  return Boolean(
+    error &&
+    error.message &&
+    error.message.toLowerCase().includes("no such table: announcements")
+  );
+}
+
 /* ============================================================
    GENRES AND CUSTOM CATEGORIES (both completely optional)
    The table and column names below are fixed in this file and are
@@ -675,13 +850,360 @@ export default {
       const isPublicReportSubmit =
         path === "/api/reports" && request.method === "POST";
 
-      if (!isPublicReportSubmit && (isWrite || isReportsRoute)) {
+      // Announcement admin routes are protected for every method, including
+      // GET. The only public announcement route is the active list below.
+      const isAdminAnnouncementRoute =
+        path === "/api/admin/announcements" ||
+        /^\/api\/admin\/announcements\/\d+(?:\/(?:publish|unpublish))?$/.test(
+          path
+        );
+
+      if (
+        !isPublicReportSubmit &&
+        (isWrite || isReportsRoute || isAdminAnnouncementRoute)
+      ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
         }
 
         if (!isAdmin(request, env)) {
           return json({ error: "Incorrect admin password" }, 401);
+        }
+      }
+
+
+      /* ---------- ANNOUNCEMENTS ---------- */
+
+      // PUBLIC: active published announcements only. Draft, unpublished,
+      // scheduled and expired announcements are never returned here.
+      if (path === "/api/announcements/active" && request.method === "GET") {
+        try {
+          const result = await env.DB.prepare(
+            `SELECT id, title, message, type, version,
+                    published_at, expires_at, updated_at
+             FROM announcements
+             WHERE status = 'published'
+               AND published_at IS NOT NULL
+               AND datetime(published_at) <= datetime('now')
+               AND (
+                 expires_at IS NULL
+                 OR datetime(expires_at) > datetime('now')
+               )
+             ORDER BY
+               CASE type
+                 WHEN 'urgent' THEN 0
+                 WHEN 'important' THEN 1
+                 ELSE 2
+               END,
+               datetime(published_at) DESC,
+               id DESC
+             LIMIT 100`
+          ).all();
+
+          return privateJson(result.results);
+        } catch (error) {
+          // Before the additive migration is applied, visitors simply see
+          // no announcement modal. The catalog must keep working.
+          if (isMissingAnnouncementsTable(error)) return privateJson([]);
+          throw error;
+        }
+      }
+
+      // ADMIN ONLY: the password was checked above for every method.
+      if (isAdminAnnouncementRoute) {
+        try {
+          if (path === "/api/admin/announcements" && request.method === "GET") {
+            const where = [];
+            const values = [];
+            const statusFilter = url.searchParams.get("status");
+            const typeFilter = url.searchParams.get("type");
+
+            if (statusFilter && ANNOUNCEMENT_STATUSES.includes(statusFilter)) {
+              where.push("status = ?");
+              values.push(statusFilter);
+            }
+
+            if (typeFilter && ANNOUNCEMENT_TYPES.includes(typeFilter)) {
+              where.push("type = ?");
+              values.push(typeFilter);
+            }
+
+            const result = await env.DB.prepare(
+              `SELECT id, title, message, type, status, version,
+                      created_at, updated_at, published_at, expires_at
+               FROM announcements
+               ${where.length ? "WHERE " + where.join(" AND ") : ""}
+               ORDER BY datetime(created_at) DESC, id DESC
+               LIMIT 500`
+            ).bind(...values).all();
+
+            return privateJson(result.results);
+          }
+
+          if (path === "/api/admin/announcements" && request.method === "POST") {
+            const parsed = await readAnnouncementBody(request);
+            if (parsed.error) {
+              return privateJson(
+                { error: parsed.error },
+                parsed.status || 400
+              );
+            }
+
+            const checked = validateAnnouncement(parsed.body);
+            if (checked.error) {
+              return privateJson({ error: checked.error }, 400);
+            }
+
+            const a = checked.value;
+            const result = await env.DB.prepare(
+              `INSERT INTO announcements
+               (title, message, type, status, version, published_at, expires_at)
+               VALUES (
+                 ?, ?, ?, ?, 1,
+                 CASE
+                   WHEN ? = 'published'
+                     THEN COALESCE(?, CURRENT_TIMESTAMP)
+                   ELSE ?
+                 END,
+                 ?
+               )`
+            ).bind(
+              a.title,
+              a.message,
+              a.type,
+              a.status,
+              a.status,
+              a.published_at,
+              a.published_at,
+              a.expires_at
+            ).run();
+
+            const announcement = await getAnnouncement(
+              env.DB,
+              result.meta.last_row_id
+            );
+
+            return privateJson(
+              {
+                success: true,
+                announcement,
+                message: "Announcement created successfully",
+              },
+              201
+            );
+          }
+
+          const announcementMatch = path.match(
+            /^\/api\/admin\/announcements\/(\d+)(?:\/(publish|unpublish))?$/
+          );
+
+          if (announcementMatch) {
+            const id = validPositiveInteger(announcementMatch[1]);
+            const action = announcementMatch[2] || "";
+
+            if (!id) {
+              return privateJson({ error: "Invalid announcement ID" }, 400);
+            }
+
+            const existing = await getAnnouncement(env.DB, id);
+
+            if (!existing) {
+              return privateJson({ error: "Announcement not found" }, 404);
+            }
+
+            if (!action && request.method === "PUT") {
+              const parsed = await readAnnouncementBody(request);
+              if (parsed.error) {
+                return privateJson(
+                  { error: parsed.error },
+                  parsed.status || 400
+                );
+              }
+
+              const checked = validateAnnouncement(parsed.body);
+              if (checked.error) {
+                return privateJson({ error: checked.error }, 400);
+              }
+
+              const a = checked.value;
+
+              await env.DB.prepare(
+                `UPDATE announcements
+                 SET title = ?,
+                     message = ?,
+                     type = ?,
+                     status = ?,
+                     version = version + 1,
+                     updated_at = CURRENT_TIMESTAMP,
+                     published_at = CASE
+                       WHEN ? = 'published'
+                         THEN COALESCE(?, CURRENT_TIMESTAMP)
+                       ELSE ?
+                     END,
+                     expires_at = ?
+                 WHERE id = ?`
+              ).bind(
+                a.title,
+                a.message,
+                a.type,
+                a.status,
+                a.status,
+                a.published_at,
+                a.published_at,
+                a.expires_at,
+                id
+              ).run();
+
+              return privateJson({
+                success: true,
+                announcement: await getAnnouncement(env.DB, id),
+                message: "Announcement updated successfully",
+              });
+            }
+
+            if (action === "publish" && request.method === "POST") {
+              const parsed = await readAnnouncementBody(request, false);
+              if (parsed.error) {
+                return privateJson(
+                  { error: parsed.error },
+                  parsed.status || 400
+                );
+              }
+
+              const hasPublishedOverride = Object.prototype.hasOwnProperty.call(
+                parsed.body,
+                "published_at"
+              );
+              const hasExpiresOverride = Object.prototype.hasOwnProperty.call(
+                parsed.body,
+                "expires_at"
+              );
+              const publishedOverride = parseAnnouncementDate(
+                parsed.body.published_at,
+                "Publication date"
+              );
+              if (publishedOverride.error) {
+                return privateJson({ error: publishedOverride.error }, 400);
+              }
+
+              const expiresOverride = parseAnnouncementDate(
+                parsed.body.expires_at,
+                "Expiration date"
+              );
+              if (expiresOverride.error) {
+                return privateJson({ error: expiresOverride.error }, 400);
+              }
+
+              const existingPublishedTime = storedAnnouncementDateTime(
+                existing.published_at
+              );
+              const effectivePublishedTime = hasPublishedOverride
+                ? publishedOverride.time
+                : existingPublishedTime !== null &&
+                    existingPublishedTime > Date.now()
+                  ? existingPublishedTime
+                  : Date.now();
+              const effectiveExpiresTime = hasExpiresOverride
+                ? expiresOverride.time
+                : storedAnnouncementDateTime(existing.expires_at);
+
+              if (
+                effectiveExpiresTime !== null &&
+                effectivePublishedTime !== null &&
+                effectiveExpiresTime <= effectivePublishedTime
+              ) {
+                return privateJson(
+                  {
+                    error:
+                      "Expiration date must be after the publication date",
+                  },
+                  400
+                );
+              }
+
+              if (
+                effectiveExpiresTime !== null &&
+                effectiveExpiresTime <= Date.now() &&
+                effectivePublishedTime <= Date.now()
+              ) {
+                return privateJson(
+                  {
+                    error:
+                      "Expiration date has already passed. Edit the announcement before publishing it.",
+                  },
+                  400
+                );
+              }
+
+              await env.DB.prepare(
+                `UPDATE announcements
+                 SET status = 'published',
+                     published_at = CASE
+                       WHEN ? = 1 THEN COALESCE(?, CURRENT_TIMESTAMP)
+                       WHEN published_at IS NOT NULL
+                         AND datetime(published_at) > datetime('now')
+                         THEN published_at
+                       ELSE CURRENT_TIMESTAMP
+                     END,
+                     expires_at = CASE WHEN ? = 1 THEN ? ELSE expires_at END,
+                     version = version + 1,
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?`
+              ).bind(
+                hasPublishedOverride ? 1 : 0,
+                publishedOverride.value,
+                hasExpiresOverride ? 1 : 0,
+                expiresOverride.value,
+                id
+              ).run();
+
+              return privateJson({
+                success: true,
+                announcement: await getAnnouncement(env.DB, id),
+                message: "Announcement published successfully",
+              });
+            }
+
+            if (action === "unpublish" && request.method === "POST") {
+              await env.DB.prepare(
+                `UPDATE announcements
+                 SET status = 'draft',
+                     version = version + 1,
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?`
+              ).bind(id).run();
+
+              return privateJson({
+                success: true,
+                announcement: await getAnnouncement(env.DB, id),
+                message: "Announcement unpublished successfully",
+              });
+            }
+
+            if (!action && request.method === "DELETE") {
+              await env.DB.prepare(
+                "DELETE FROM announcements WHERE id = ?"
+              ).bind(id).run();
+
+              return privateJson({
+                success: true,
+                id,
+                message: "Announcement deleted successfully",
+              });
+            }
+          }
+        } catch (error) {
+          if (isMissingAnnouncementsTable(error)) {
+            return privateJson(
+              {
+                error:
+                  "Announcement database migration has not been applied yet",
+              },
+              503
+            );
+          }
+
+          throw error;
         }
       }
 

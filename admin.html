@@ -133,6 +133,22 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 .report-status-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-top:12px}
 .report-status-row label{margin:0}
 
+/* ===== ANNOUNCEMENTS ===== */
+.announcement-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.announcement-title{font-weight:850;overflow-wrap:anywhere}
+.announcement-badges{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.announcement-type-urgent{color:#fca5a5;background:rgba(248,113,113,.1)}
+.announcement-type-important{color:var(--gold-light);background:rgba(232,189,104,.1)}
+.announcement-type-info{color:#7cc4ff;background:rgba(124,196,255,.1)}
+.announcement-status-draft{color:#cbd5e1;background:rgba(148,163,184,.1)}
+.announcement-status-published{color:#4ade80;background:rgba(74,222,128,.08)}
+.announcement-status-scheduled{color:#fbbf24;background:rgba(251,191,36,.08)}
+.announcement-status-expired{color:#f87171;background:rgba(248,113,113,.08)}
+.announcement-message{margin:10px 0 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(5,8,15,.55);color:#e2e8f0;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.announcement-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.announcement-actions button{flex:1;min-width:130px}
+.announcement-count{margin-top:5px;color:var(--muted);font-size:11px;text-align:right}
+
 /* ===== GENRES / CUSTOM CATEGORIES ===== */
 .picker{margin-top:16px}
 .picker-label{display:block;margin:0 0 8px;color:#cbd5e1;font-size:13px;font-weight:700}
@@ -202,6 +218,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a href="#genresPanel">🏷️ Genres</a>
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#reportsPanel">🚩 Reports</a>
+<a href="#announcementsPanel">📣 Announcements</a>
 <a href="#loginPanel">🔐 Login</a>
 </nav>
 <div class="side-foot">kaiflix.bond &middot; Admin Panel</div>
@@ -217,6 +234,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a href="#genresPanel">🏷️ Genres</a>
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#reportsPanel">🚩 Reports</a>
+<a href="#announcementsPanel">📣 Announcements</a>
 </nav>
 </header>
 
@@ -248,6 +266,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a class="btn-link" href="#genresPanel">🏷️ Genres</a>
 <a class="btn-link" href="#categoriesPanel">🗂️ Categories</a>
 <a class="btn-link" href="#reportsPanel">🚩 Reports</a>
+<a class="btn-link" href="#announcementsPanel">📣 Announcements</a>
 </div>
 </div>
 </div>
@@ -480,6 +499,73 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <button id="loadReports" class="secondary full" type="button">🔄 Load Reports</button>
 <div id="reportsMessage" class="message hint">Enter the Admin Password above, then press Load Reports.</div>
 <div id="reportList"></div>
+</section>
+
+<section class="panel" id="announcementsPanel" data-view="announcements">
+<h2>📣 Announcement Management</h2>
+<p class="hint">Publish important information for KaiFlix visitors. Announcement data can only be loaded or changed with the Admin Password entered in the Login section. The server checks the password for every announcement request.</p>
+
+<form id="announcementForm" novalidate>
+<label for="announcementTitle">Announcement Title *</label>
+<input id="announcementTitle" type="text" maxlength="160" placeholder="Example: Scheduled maintenance" autocomplete="off">
+
+<label for="announcementMessage">Announcement Message *</label>
+<textarea id="announcementMessage" maxlength="2000" placeholder="Write the announcement visitors will read..."></textarea>
+<div class="announcement-count" id="announcementCount">0 / 2000</div>
+
+<div class="grid">
+<div>
+<label for="announcementType">Type *</label>
+<select id="announcementType">
+<option value="info">Info — general update</option>
+<option value="important">Important — website update</option>
+<option value="urgent">Urgent — critical notice</option>
+</select>
+</div>
+<div>
+<label for="announcementPublishedAt">Publication Date</label>
+<input id="announcementPublishedAt" type="datetime-local">
+<p class="hint">Leave blank to publish immediately. A future date schedules it.</p>
+</div>
+</div>
+
+<label for="announcementExpiresAt">Expiration Date</label>
+<input id="announcementExpiresAt" type="datetime-local">
+<p class="hint">Optional. After this date and time, visitors will no longer see the announcement.</p>
+
+<div class="announcement-actions">
+<button id="saveAnnouncementDraft" class="secondary" type="button">💾 Save Draft</button>
+<button id="publishAnnouncement" class="green" type="button">📣 Publish Announcement</button>
+<button id="cancelAnnouncementEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+</div>
+<div id="announcementFormMessage" class="message hint" role="status"></div>
+</form>
+
+<hr>
+<h3>Announcement History</h3>
+<div class="grid">
+<div>
+<label for="announcementStatusFilter">Status</label>
+<select id="announcementStatusFilter">
+<option value="">All statuses</option>
+<option value="draft">Draft / Unpublished</option>
+<option value="published">Published / Scheduled / Expired</option>
+</select>
+</div>
+<div>
+<label for="announcementTypeFilter">Type</label>
+<select id="announcementTypeFilter">
+<option value="">All types</option>
+<option value="urgent">Urgent</option>
+<option value="important">Important</option>
+<option value="info">Info</option>
+</select>
+</div>
+</div>
+
+<button id="loadAnnouncements" class="secondary full" type="button">🔄 Load Announcements</button>
+<div id="announcementsMessage" class="message hint" role="status">Enter the Admin Password in Login, then press Load Announcements.</div>
+<div id="announcementList"></div>
 </section>
 </div>
 
@@ -1173,6 +1259,236 @@ $("loadReports").addEventListener("click",loadReports);
 $("reportStatusFilter").addEventListener("change",()=>{if($("password").value)loadReports();});
 $("reportTypeFilter").addEventListener("change",()=>{if($("password").value)loadReports();});
 
+
+/* ===== Announcement Management (password protected on the server) ===== */
+let announcements=[];
+let editingAnnouncementId=null;
+
+function announcementPasswordReady(messageId){
+  if($("password").value)return true;
+  msg(messageId,"Enter the Admin Password in the Login section first.","error");
+  return false;
+}
+function announcementDisplayStatus(a){
+  if(a.status!=="published")return "Draft";
+  const now=Date.now();
+  const published=a.published_at?new Date(String(a.published_at).replace(" ","T")+"Z").getTime():null;
+  const expires=a.expires_at?new Date(String(a.expires_at).replace(" ","T")+"Z").getTime():null;
+  if(published!==null&&Number.isFinite(published)&&published>now)return "Scheduled";
+  if(expires!==null&&Number.isFinite(expires)&&expires<=now)return "Expired";
+  return "Published";
+}
+function announcementLocalInput(value){
+  if(!value)return "";
+  const text=String(value);
+  const normalized=text.includes("T")?text:text.replace(" ","T");
+  const hasTimezone=/(?:Z|[+-]\d\d:?\d\d)$/i.test(normalized);
+  const d=new Date(hasTimezone?normalized:normalized+"Z");
+  if(Number.isNaN(d.getTime()))return "";
+  const pad=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());
+}
+function announcementIsoInput(id){
+  const value=$(id).value;
+  if(!value)return null;
+  const d=new Date(value);
+  return Number.isNaN(d.getTime())?null:d.toISOString();
+}
+function updateAnnouncementCount(){
+  $("announcementCount").textContent=$("announcementMessage").value.length+" / 2000";
+}
+function resetAnnouncementForm(){
+  editingAnnouncementId=null;
+  $("announcementForm").reset();
+  $("announcementType").value="info";
+  $("cancelAnnouncementEdit").hidden=true;
+  $("saveAnnouncementDraft").textContent="💾 Save Draft";
+  $("publishAnnouncement").textContent="📣 Publish Announcement";
+  updateAnnouncementCount();
+}
+async function loadAnnouncements(){
+  if(!announcementPasswordReady("announcementsMessage"))return;
+  const opts=adminOptions("GET");
+  if(!opts)return;
+  const params=new URLSearchParams();
+  if($("announcementStatusFilter").value)params.set("status",$("announcementStatusFilter").value);
+  if($("announcementTypeFilter").value)params.set("type",$("announcementTypeFilter").value);
+  const query=params.toString();
+  $("loadAnnouncements").disabled=true;
+  msg("announcementsMessage","Loading announcements...","info");
+  try{
+    const data=await api("/admin/announcements"+(query?"?"+query:""),opts);
+    announcements=Array.isArray(data)?data:[];
+    renderAnnouncements();
+    msg("announcementsMessage","Announcements shown: "+announcements.length,"info");
+  }catch(e){
+    announcements=[];
+    $("announcementList").replaceChildren();
+    msg("announcementsMessage",e.message,"error");
+  }finally{
+    $("loadAnnouncements").disabled=false;
+  }
+}
+function renderAnnouncements(){
+  const list=$("announcementList");
+  list.replaceChildren();
+  if(!announcements.length){
+    const p=document.createElement("p");
+    p.className="hint";
+    p.textContent="No announcements found.";
+    list.append(p);
+    return;
+  }
+  announcements.forEach(a=>{
+    const card=document.createElement("article");
+    card.className="card";
+    const head=document.createElement("div");
+    head.className="announcement-head";
+    const title=document.createElement("div");
+    title.className="announcement-title";
+    title.textContent="#"+a.id+" · "+(a.title||"Untitled announcement");
+    const badges=document.createElement("div");
+    badges.className="announcement-badges";
+    const type=document.createElement("span");
+    type.className="status-pill announcement-type-"+a.type;
+    type.textContent=String(a.type||"info").toUpperCase();
+    const displayStatus=announcementDisplayStatus(a);
+    const status=document.createElement("span");
+    status.className="status-pill announcement-status-"+displayStatus.toLowerCase();
+    status.textContent=displayStatus;
+    badges.append(type,status);
+    head.append(title,badges);
+    const meta=document.createElement("p");
+    meta.className="meta";
+    const dates=[
+      "Created: "+reportDate(a.created_at),
+      a.published_at?"Published: "+reportDate(a.published_at):"Not published yet",
+      a.expires_at?"Expires: "+reportDate(a.expires_at):"No expiration date",
+      "Updated: "+reportDate(a.updated_at),
+      "Version: "+(a.version||1)
+    ];
+    meta.textContent=dates.join(" • ");
+    const message=document.createElement("div");
+    message.className="announcement-message";
+    message.textContent=a.message||"";
+    const actions=document.createElement("div");
+    actions.className="actions";
+    actions.append(button("✏️ Edit","secondary",()=>editAnnouncement(a)));
+    if(a.status==="published"){
+      actions.append(button("⏸️ Unpublish","secondary",()=>unpublishAnnouncement(a)));
+    }else{
+      actions.append(button("📣 Publish","green",()=>publishExistingAnnouncement(a)));
+    }
+    actions.append(button("🗑️ Delete","danger",()=>deleteAnnouncement(a)));
+    card.append(head,meta,message,actions);
+    list.append(card);
+  });
+}
+function editAnnouncement(a){
+  editingAnnouncementId=a.id;
+  $("announcementTitle").value=a.title||"";
+  $("announcementMessage").value=a.message||"";
+  $("announcementType").value=a.type||"info";
+  $("announcementPublishedAt").value=announcementLocalInput(a.published_at);
+  $("announcementExpiresAt").value=announcementLocalInput(a.expires_at);
+  $("cancelAnnouncementEdit").hidden=false;
+  $("saveAnnouncementDraft").textContent="💾 Save as Draft";
+  $("publishAnnouncement").textContent="📣 Save and Publish";
+  updateAnnouncementCount();
+  msg("announcementFormMessage","Editing announcement #"+a.id+".","info");
+  $("announcementsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  $("announcementTitle").focus();
+}
+async function saveAnnouncement(status){
+  if(!announcementPasswordReady("announcementFormMessage"))return;
+  const title=$("announcementTitle").value.trim();
+  const message=$("announcementMessage").value.trim();
+  const publishedAt=announcementIsoInput("announcementPublishedAt");
+  const expiresAt=announcementIsoInput("announcementExpiresAt");
+  if(!title){msg("announcementFormMessage","Announcement title is required.","error");return;}
+  if(!message){msg("announcementFormMessage","Announcement message is required.","error");return;}
+  if(publishedAt&&expiresAt&&new Date(expiresAt)<=new Date(publishedAt)){
+    msg("announcementFormMessage","Expiration date must be after the publication date.","error");
+    return;
+  }
+  const body={
+    title:title,
+    message:message,
+    type:$("announcementType").value,
+    status:status,
+    published_at:publishedAt,
+    expires_at:expiresAt
+  };
+  const opts=adminOptions(editingAnnouncementId?"PUT":"POST",body);
+  if(!opts)return;
+  $("saveAnnouncementDraft").disabled=true;
+  $("publishAnnouncement").disabled=true;
+  msg("announcementFormMessage",status==="published"?"Publishing announcement...":"Saving draft...","info");
+  try{
+    const path=editingAnnouncementId?"/admin/announcements/"+editingAnnouncementId:"/admin/announcements";
+    const data=await api(path,opts);
+    const savedId=data&&data.announcement?data.announcement.id:editingAnnouncementId;
+    resetAnnouncementForm();
+    msg("announcementFormMessage","Announcement #"+savedId+(status==="published"?" published successfully.":" saved as draft."));
+    await loadAnnouncements();
+  }catch(e){
+    msg("announcementFormMessage",e.message,"error");
+  }finally{
+    $("saveAnnouncementDraft").disabled=false;
+    $("publishAnnouncement").disabled=false;
+  }
+}
+async function publishExistingAnnouncement(a){
+  if(!announcementPasswordReady("announcementsMessage"))return;
+  const opts=adminOptions("POST",{});
+  if(!opts)return;
+  try{
+    await api("/admin/announcements/"+a.id+"/publish",opts);
+    msg("announcementsMessage","Announcement #"+a.id+" published successfully.");
+    await loadAnnouncements();
+  }catch(e){
+    msg("announcementsMessage",e.message,"error");
+  }
+}
+async function unpublishAnnouncement(a){
+  if(!announcementPasswordReady("announcementsMessage"))return;
+  const opts=adminOptions("POST",{});
+  if(!opts)return;
+  try{
+    await api("/admin/announcements/"+a.id+"/unpublish",opts);
+    msg("announcementsMessage","Announcement #"+a.id+" unpublished successfully.");
+    await loadAnnouncements();
+  }catch(e){
+    msg("announcementsMessage",e.message,"error");
+  }
+}
+async function deleteAnnouncement(a){
+  if(!announcementPasswordReady("announcementsMessage"))return;
+  if(!confirm("Delete announcement #"+a.id+" permanently?"))return;
+  const opts=adminOptions("DELETE");
+  if(!opts)return;
+  try{
+    await api("/admin/announcements/"+a.id,opts);
+    if(editingAnnouncementId===a.id)resetAnnouncementForm();
+    msg("announcementsMessage","Announcement #"+a.id+" deleted successfully.");
+    await loadAnnouncements();
+  }catch(e){
+    msg("announcementsMessage",e.message,"error");
+  }
+}
+$("announcementForm").addEventListener("submit",e=>e.preventDefault());
+$("announcementMessage").addEventListener("input",updateAnnouncementCount);
+$("saveAnnouncementDraft").addEventListener("click",()=>saveAnnouncement("draft"));
+$("publishAnnouncement").addEventListener("click",()=>saveAnnouncement("published"));
+$("cancelAnnouncementEdit").addEventListener("click",()=>{
+  resetAnnouncementForm();
+  msg("announcementFormMessage","Edit cancelled.","info");
+});
+$("loadAnnouncements").addEventListener("click",loadAnnouncements);
+$("announcementStatusFilter").addEventListener("change",()=>{if($("password").value)loadAnnouncements();});
+$("announcementTypeFilter").addEventListener("change",()=>{if($("password").value)loadAnnouncements();});
+updateAnnouncementCount();
+
 /* ===== Genres and Custom Categories (both optional for every title) ===== */
 const TAX={
   genre:{route:"/genres",label:"Genre",plural:"Genres",title:"🏷️ Genre Management",panel:"genresPanel",
@@ -1602,7 +1918,7 @@ loadTitles();
 /* ===== KaiFlix Admin — Liquid Glass additions (ADDITIVE ONLY) =====
    This block only ADDS behaviour: mobile drawer, dashboard stats from the
    real catalog data, sidebar active states, and section views (one page
-   per section: home / catalog / genres / categories / reports). It never
+   per section: home / catalog / genres / categories / reports / announcements). It never
    edits, wraps or replaces any function, id or endpoint from the original
    script above. Dashboard numbers come from GET /titles (already loaded
    by loadTitles) plus public GET /titles/:id/seasons and
@@ -1632,9 +1948,10 @@ loadTitles();
   var PANEL_VIEW={
     dashboardPanel:"home",loginPanel:"home",addPanel:"home",
     catalogPanel:"catalog",editPanel:"catalog",seriesPanel:"catalog",episodePanel:"catalog",
-    genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports"
+    genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports",
+    announcementsPanel:"announcements"
   };
-  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel"};
+  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",announcements:"announcementsPanel"};
   var currentView="home";
   function setActiveNav(view){
     document.querySelectorAll(".side-nav a,.topnav a").forEach(function(x){
