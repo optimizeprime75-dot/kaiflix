@@ -378,6 +378,40 @@ body::before,body::after{will-change:transform}
 /* ===== DESCRIPTION ON TV SERIES AND ANIME PAGES ===== */
 .series-overview{max-width:780px;margin-top:24px}
 .series-overview .movie-desc-title{margin-top:0}
+
+/* ===== COLLECTIONS ===== */
+#collections{display:none;padding:0 5%}
+.collections-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.collections-actions .back-btn{margin-bottom:0}
+#collectionsStatus{color:var(--muted);font-size:13px;line-height:1.6}
+.collections-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:18px;margin-top:22px}
+.collection-card{position:relative;min-width:0;overflow:hidden;padding:0;border:1px solid var(--lg-border);border-radius:18px;background:var(--lg-fill);color:var(--white);text-align:left;cursor:pointer;box-shadow:var(--lg-rim),0 12px 28px rgba(0,0,0,.3);transition:transform .28s cubic-bezier(.2,.7,.2,1),border-color .28s,box-shadow .28s;animation:kaiCardEnter .42s ease both}
+.collection-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,0) 32%)}
+.collection-card:hover,.collection-card:focus-visible{transform:translateY(-5px);border-color:rgba(255,227,160,.62);box-shadow:var(--lg-rim),0 18px 38px rgba(0,0,0,.42),0 0 26px rgba(232,189,104,.16);outline:none}
+.collection-posters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:154px;overflow:hidden;background:linear-gradient(145deg,#172b43,#0b1524)}
+.collection-poster{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;color:rgba(255,227,160,.72);font-size:24px;background:linear-gradient(160deg,rgba(232,189,104,.16),rgba(23,43,67,.72))}
+.collection-poster + .collection-poster{border-left:1px solid rgba(255,255,255,.14)}
+.collection-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.collection-info{padding:16px}
+.collection-info h3{margin:0 0 10px;font-size:17px;line-height:1.35;font-weight:900;overflow-wrap:anywhere}
+.collection-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.collection-count{display:inline-block;padding:5px 10px;border:1px solid rgba(232,189,104,.42);border-radius:999px;background:rgba(232,189,104,.11);color:var(--gold-light);font-size:11px;font-weight:850}
+.collection-open{color:var(--gold);font-size:12px;font-weight:900}
+.collection-empty{grid-column:1/-1;padding:26px;border:1px solid var(--lg-border);border-radius:18px;background:var(--lg-fill);color:var(--muted);text-align:center;line-height:1.7}
+.collection-empty button{margin-top:14px}
+.tax-chip.is-collection{font:inherit;cursor:pointer;transition:transform .2s,border-color .2s,background .2s}
+.tax-chip.is-collection:hover,.tax-chip.is-collection:focus-visible{transform:translateY(-1px);border-color:rgba(255,227,160,.82);background:rgba(232,189,104,.2);outline:none}
+@media(max-width:600px){
+  #collections{padding:0 4%}
+  .collections-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .collection-posters{height:112px}
+  .collection-info{padding:12px}
+  .collection-info h3{font-size:14px}
+  .collection-meta{align-items:flex-start;flex-direction:column;gap:7px}
+}
+@media(hover:none){
+  .collection-card:hover{transform:none}
+}
 </style>
 </head>
 
@@ -411,7 +445,7 @@ body::before,body::after{will-change:transform}
   <div class="hero-info" id="heroInfo" aria-live="polite"></div>
   <div class="dots" id="dots"></div>
   <div class="hero-links">
-    <a class="hero-primary" href="#catalog">✦ Explore Collection</a>
+    <a class="hero-primary" href="#collections">✦ Explore Collection</a>
     <a class="hero-secondary" href="#catalog" data-hero-cat="Anime">▶ Explore Anime</a>
   </div>
 </section>
@@ -436,6 +470,22 @@ body::before,body::after{will-change:transform}
     <div id="rows"></div>
     <div class="grid hidden" id="grid"></div>
     <p id="empty" hidden>No titles found. Try another search.</p>
+  </section>
+
+  <section id="collections" aria-labelledby="collectionsTitle">
+    <div class="collections-actions">
+      <button type="button" class="back-btn" id="collectionsBackBtn">← Back to Catalog</button>
+      <button type="button" class="back-btn hidden" id="collectionCatalogBtn">Back to Catalog</button>
+    </div>
+    <div class="catalog-top">
+      <div>
+        <h2 id="collectionsTitle">Explore Collections</h2>
+        <p class="section-subtitle" id="collectionsSubtitle">Browse every KaiFlix collection and the titles inside it.</p>
+      </div>
+    </div>
+    <p id="collectionsStatus" role="status">Loading collections...</p>
+    <div class="collections-grid" id="collectionsGrid"></div>
+    <div class="grid hidden" id="collectionTitles"></div>
   </section>
 
   <section id="detail">
@@ -549,6 +599,9 @@ runKaiFlixIntro();
 let titles = [];
 let category = "All";
 let routeToken = 0;
+let titlesLoadPromise = null;
+let collectionsCache = null;
+const collectionTitlesCache = new Map();
 
 const API_BASE_URL = "https://kaiflix.bond";
 
@@ -563,6 +616,14 @@ const search = document.getElementById("search");
 const status = document.getElementById("status");
 const empty = document.getElementById("empty");
 const catalog = document.getElementById("catalog");
+const collectionsSection = document.getElementById("collections");
+const collectionsTitle = document.getElementById("collectionsTitle");
+const collectionsSubtitle = document.getElementById("collectionsSubtitle");
+const collectionsStatus = document.getElementById("collectionsStatus");
+const collectionsGrid = document.getElementById("collectionsGrid");
+const collectionTitlesEl = document.getElementById("collectionTitles");
+const collectionsBackBtn = document.getElementById("collectionsBackBtn");
+const collectionCatalogBtn = document.getElementById("collectionCatalogBtn");
 const detail = document.getElementById("detail");
 const detailContent = document.getElementById("detailContent");
 const detailStatus = document.getElementById("detailStatus");
@@ -731,6 +792,266 @@ function setCategory(value) {
     btn.classList.toggle("active", btn.dataset.cat === value);
   });
   render();
+}
+
+/* COLLECTIONS */
+function validCollectionId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function collectionYearValue(t) {
+  const year = Number(t && t.year);
+  return Number.isFinite(year) && year > 0 ? year : 9999;
+}
+
+function sortCollectionTitles(list) {
+  return [...list].sort((a, b) => {
+    const yearDifference = collectionYearValue(a) - collectionYearValue(b);
+    if (yearDifference) return yearDifference;
+    return String(a.title || "").localeCompare(String(b.title || ""), undefined, {
+      sensitivity: "base"
+    });
+  });
+}
+
+async function fetchCollections() {
+  if (collectionsCache) return collectionsCache;
+
+  const data = await api("/api/custom-categories");
+  collectionsCache = getRows(data, "custom_categories")
+    .map(item => ({
+      id: validCollectionId(item && item.id),
+      name: String((item && item.name) || "").trim(),
+      title_count: Number(item && item.title_count) || 0
+    }))
+    .filter(item => item.id && item.name)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity:"base"}));
+
+  return collectionsCache;
+}
+
+async function fetchCollectionTitles(id) {
+  if (collectionTitlesCache.has(id)) return collectionTitlesCache.get(id);
+
+  await ensureTitlesLoaded();
+  const data = await api("/api/custom-categories/" + encodeURIComponent(id) + "/titles");
+  const fullTitlesById = new Map(titles.map(t => [Number(t.id), t]));
+  const resolved = getRows(data, "titles")
+    .map(row => fullTitlesById.get(Number(row && row.id)) || row)
+    .filter(t => t && validCollectionId(t.id));
+  const sorted = sortCollectionTitles(resolved);
+
+  collectionTitlesCache.set(id, sorted);
+  return sorted;
+}
+
+function showCollectionsShell(title, subtitle, backLabel) {
+  hero.style.display = "none";
+  catalog.style.display = "none";
+  detail.style.display = "none";
+  collectionsSection.style.display = "block";
+  collectionsTitle.textContent = title;
+  collectionsSubtitle.textContent = subtitle;
+  collectionsBackBtn.textContent = backLabel;
+  collectionCatalogBtn.classList.toggle("hidden", backLabel === "← Back to Catalog");
+  window.scrollTo(0, 0);
+}
+
+function makeCollectionCard(collection, previewTitles) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "collection-card";
+  card.setAttribute("aria-label", "View " + collection.name);
+
+  const posters = document.createElement("div");
+  posters.className = "collection-posters";
+  posters.setAttribute("aria-hidden", "true");
+
+  const previewCandidates = previewTitles.filter(t => safeUrl(t.poster_url));
+  let nextPreviewIndex = 0;
+
+  for (let index = 0; index < 3; index++) {
+    const slot = document.createElement("div");
+    slot.className = "collection-poster";
+    slot.textContent = "✦";
+
+    const loadNextPreview = () => {
+      const previewTitle = previewCandidates[nextPreviewIndex++];
+      if (!previewTitle) return;
+
+      const img = document.createElement("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.addEventListener("error", () => {
+        img.remove();
+        loadNextPreview();
+      }, {once:true});
+      img.src = safeUrl(previewTitle.poster_url);
+      slot.appendChild(img);
+    };
+
+    loadNextPreview();
+    posters.appendChild(slot);
+  }
+
+  const info = document.createElement("div");
+  info.className = "collection-info";
+
+  const heading = document.createElement("h3");
+  heading.textContent = collection.name;
+
+  const meta = document.createElement("div");
+  meta.className = "collection-meta";
+
+  const count = document.createElement("span");
+  count.className = "collection-count";
+  count.textContent = collection.title_count + (collection.title_count === 1 ? " title" : " titles");
+
+  const open = document.createElement("span");
+  open.className = "collection-open";
+  open.textContent = "View Collection →";
+
+  meta.append(count, open);
+  info.append(heading, meta);
+  card.append(posters, info);
+  card.addEventListener("click", () => {
+    navigateTo("/#collection/" + encodeURIComponent(collection.id));
+  });
+
+  return card;
+}
+
+function showCollectionsError(message, retry) {
+  collectionsGrid.replaceChildren();
+  collectionTitlesEl.replaceChildren();
+  collectionsGrid.classList.remove("hidden");
+  collectionTitlesEl.classList.add("hidden");
+  collectionsStatus.textContent = "";
+
+  const box = document.createElement("div");
+  box.className = "collection-empty";
+  const text = document.createElement("div");
+  text.textContent = message;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "back-btn";
+  button.textContent = "Try Again";
+  button.addEventListener("click", retry);
+  box.append(text, button);
+  collectionsGrid.appendChild(box);
+}
+
+async function openCollections() {
+  const token = ++routeToken;
+  document.title = "Collections | KaiFlix";
+  setReportContext("", "");
+  showCollectionsShell(
+    "Explore Collections",
+    "Browse every KaiFlix collection and the titles inside it.",
+    "← Back to Catalog"
+  );
+  collectionsStatus.textContent = "Loading collections...";
+  collectionsGrid.replaceChildren();
+  collectionTitlesEl.replaceChildren();
+  collectionsGrid.classList.remove("hidden");
+  collectionTitlesEl.classList.add("hidden");
+
+  try {
+    const collections = await fetchCollections();
+    const previews = await Promise.all(collections.map(async collection => {
+      try {
+        return await fetchCollectionTitles(collection.id);
+      } catch (error) {
+        console.error("KaiFlix collection preview error:", collection.id, error);
+        return [];
+      }
+    }));
+
+    if (token !== routeToken) return;
+
+    const fragment = document.createDocumentFragment();
+    collections.forEach((collection, index) => {
+      fragment.appendChild(makeCollectionCard(collection, previews[index] || []));
+    });
+    collectionsGrid.replaceChildren(fragment);
+    collectionsStatus.textContent = collections.length
+      ? collections.length + (collections.length === 1 ? " collection" : " collections")
+      : "No collections have been added yet.";
+  } catch (error) {
+    if (token !== routeToken) return;
+    console.error("KaiFlix collections error:", error);
+    showCollectionsError(
+      "Could not load collections. Please check your connection and try again.",
+      openCollections
+    );
+  }
+}
+
+async function openCollection(idValue) {
+  const id = validCollectionId(idValue);
+  const token = ++routeToken;
+  setReportContext("", "");
+  showCollectionsShell(
+    "Collection",
+    "Loading titles...",
+    "← Back to Collections"
+  );
+  collectionsStatus.textContent = "Loading collection...";
+  collectionsGrid.replaceChildren();
+  collectionTitlesEl.replaceChildren();
+  collectionsGrid.classList.add("hidden");
+  collectionTitlesEl.classList.remove("hidden");
+
+  if (!id) {
+    document.title = "Collection Not Found | KaiFlix";
+    collectionsTitle.textContent = "Collection Not Found";
+    collectionsSubtitle.textContent = "This collection link is not valid.";
+    showCollectionsError("This collection could not be found.", () => navigateTo("/#collections"));
+    return;
+  }
+
+  try {
+    const [collections, collectionTitles] = await Promise.all([
+      fetchCollections(),
+      fetchCollectionTitles(id)
+    ]);
+
+    if (token !== routeToken) return;
+
+    const collection = collections.find(item => item.id === id);
+    if (!collection) {
+      document.title = "Collection Not Found | KaiFlix";
+      collectionsTitle.textContent = "Collection Not Found";
+      collectionsSubtitle.textContent = "This collection may have been removed.";
+      showCollectionsError("This collection could not be found.", () => navigateTo("/#collections"));
+      return;
+    }
+
+    document.title = collection.name + " | KaiFlix";
+    collectionsTitle.textContent = collection.name;
+    collectionsSubtitle.textContent =
+      collectionTitles.length +
+      (collectionTitles.length === 1 ? " title" : " titles") +
+      " · Sorted by year";
+    collectionsStatus.textContent = collectionTitles.length
+      ? ""
+      : "No titles have been added to this collection yet.";
+
+    const fragment = document.createDocumentFragment();
+    collectionTitles.forEach(t => fragment.appendChild(makeCard(t)));
+    collectionTitlesEl.replaceChildren(fragment);
+  } catch (error) {
+    if (token !== routeToken) return;
+    console.error("KaiFlix collection error:", error);
+    collectionsTitle.textContent = "Collection";
+    collectionsSubtitle.textContent = "We could not load this collection.";
+    showCollectionsError(
+      "Could not load this collection. Please check your connection and try again.",
+      () => openCollection(id)
+    );
+  }
 }
 
 /* POSTER CARD (used in rows and in the search/filter grid) */
@@ -1383,6 +1704,7 @@ function showCatalog() {
   document.title = DEFAULT_PAGE_TITLE;
   setReportContext("", "");
   detail.style.display = "none";
+  collectionsSection.style.display = "none";
   catalog.style.display = "";
   hero.style.display = "";
   window.scrollTo(0, 0);
@@ -1392,6 +1714,7 @@ function showCatalog() {
 function showDetailLoading(message) {
   setReportContext("", "");
   catalog.style.display = "none";
+  collectionsSection.style.display = "none";
   hero.style.display = "none";
   detail.style.display = "block";
   detailContent.replaceChildren();
@@ -1445,9 +1768,19 @@ function makeTaxonomyChips(t) {
   });
 
   groups.forEach(c => {
-    const chip = document.createElement("span");
+    const collectionId = validCollectionId(c.id);
+    const chip = document.createElement(collectionId ? "button" : "span");
     chip.className = "tax-chip is-collection";
     chip.textContent = "✦ " + c.name;
+
+    if (collectionId) {
+      chip.type = "button";
+      chip.setAttribute("aria-label", "View " + c.name);
+      chip.addEventListener("click", () => {
+        navigateTo("/#collection/" + encodeURIComponent(collectionId));
+      });
+    }
+
     wrap.appendChild(chip);
   });
 
@@ -1841,6 +2174,16 @@ function route() {
     hash = location.hash || "#catalog";
   }
 
+  if (hash === "#collections") {
+    openCollections();
+    return;
+  }
+
+  if (hash.startsWith("#collection/")) {
+    openCollection(hash.slice("#collection/".length));
+    return;
+  }
+
   if (hash.startsWith("#title/")) {
     const id = hash.slice("#title/".length);
     if (id) openTitle(id);
@@ -1869,6 +2212,11 @@ function route() {
   showCatalog();
 }
 
+function ensureTitlesLoaded() {
+  if (!titlesLoadPromise) titlesLoadPromise = loadTitles();
+  return titlesLoadPromise;
+}
+
 async function loadTitles() {
   try {
     const data = await api("/api/titles");
@@ -1889,6 +2237,16 @@ async function loadTitles() {
     console.error("KaiFlix catalog error:", error);
   }
 }
+
+collectionsBackBtn.addEventListener("click", () => {
+  if (location.hash.startsWith("#collection/")) {
+    navigateTo("/#collections");
+  } else {
+    goHome();
+  }
+});
+
+collectionCatalogBtn.addEventListener("click", goHome);
 
 document.querySelectorAll(".filters button").forEach(btn => {
   btn.addEventListener("click", () => setCategory(btn.dataset.cat));
@@ -1926,9 +2284,11 @@ window.addEventListener("hashchange", routeFromLocation);
 window.addEventListener("popstate", routeFromLocation);
 makeBackButton();
 showSkeleton();
-loadTitles();
+ensureTitlesLoaded();
 
 if (
+  location.hash === "#collections" ||
+  location.hash.startsWith("#collection/") ||
   location.hash.startsWith("#title/") ||
   location.hash.startsWith("#season/") ||
   /^\/title\/\d+\/?$/.test(location.pathname)
