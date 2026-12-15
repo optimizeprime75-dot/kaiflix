@@ -974,7 +974,7 @@ async function handleTitlePage(request, env, id) {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": "no-cache, must-revalidate",
     },
   });
 }
@@ -995,7 +995,7 @@ function upcomingJson(data, cacheSeconds) {
   response.headers.set(
     "Cache-Control",
     cacheSeconds > 0
-      ? "public, max-age=3600, s-maxage=" + cacheSeconds
+      ? "public, no-cache, must-revalidate, s-maxage=" + cacheSeconds
       : "no-store"
   );
   return response;
@@ -1204,19 +1204,25 @@ export default {
 
     if (!path.startsWith("/api/")) {
       if (env.ASSETS) {
-        // PWA files: the service worker must never be served stale, and
-        // the manifest needs its JSON content type on every browser.
-        if (path === "/sw.js" || path === "/manifest.webmanifest") {
+        // HTML, service worker and manifest must never be served stale,
+        // so deploys reach visitors automatically. The admin panel is
+        // no-store. Other static assets keep their normal caching.
+        const freshPaths = ["/", "/index.html", "/admin", "/admin.html", "/sw.js", "/manifest.webmanifest"];
+        if (freshPaths.includes(path)) {
           const asset = await env.ASSETS.fetch(request);
           const assetHeaders = new Headers(asset.headers);
-          assetHeaders.set("Cache-Control", "no-cache");
+          const isAdmin = path === "/admin" || path === "/admin.html";
+          assetHeaders.set(
+            "Cache-Control",
+            isAdmin ? "no-store" : "no-cache, must-revalidate"
+          );
           if (path === "/sw.js") {
             assetHeaders.set("Content-Type", "text/javascript; charset=utf-8");
             assetHeaders.set("Service-Worker-Allowed", "/");
-          } else {
+          } else if (path === "/manifest.webmanifest") {
             assetHeaders.set("Content-Type", "application/manifest+json");
           }
-          return new Response(asset.body, {
+          return new Response(request.method === "HEAD" ? null : asset.body, {
             status: asset.status,
             headers: assetHeaders,
           });

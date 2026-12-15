@@ -3806,7 +3806,7 @@ async function loadUpcomingPage() {
   renderUpcomingSkeleton();
   let list = null;
   try {
-    const res = await fetch(API_BASE_URL + "/api/upcoming");
+    const res = await fetch(API_BASE_URL + "/api/upcoming", { cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data.results) && data.results.length) {
@@ -4165,8 +4165,21 @@ if (
 /* PWA: service worker + install prompt (phase 3C). */
 (function () {
   if ("serviceWorker" in navigator && window.isSecureContext) {
+    // Auto-update: never serve sw.js from HTTP cache, check for a new
+    // worker on every load, and reload once when it takes control so
+    // visitors always see the latest deploy without manual refresh.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((registration) => registration.update())
+        .catch(() => {});
     });
   }
 

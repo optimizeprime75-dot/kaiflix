@@ -8,7 +8,7 @@
    - Cross-origin and non-GET requests: not intercepted.
    Bump CACHE_VERSION when the caching behaviour changes; old caches are
    deleted on activate. */
-const CACHE_VERSION = "kaiflix-v1";
+const CACHE_VERSION = "kaiflix-v2-20261215";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 const PRECACHE = ["/", "/manifest.webmanifest", "/favicon.png"];
@@ -17,9 +17,17 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(PAGE_CACHE)
-      .then((cache) => cache.add("/"))
+      .then((cache) =>
+        cache.add(new Request("/", { cache: "no-store" }))
+      )
       .then(() => caches.open(STATIC_CACHE))
-      .then((cache) => cache.addAll(PRECACHE.slice(1)))
+      .then((cache) =>
+        Promise.all(
+          PRECACHE.slice(1).map((path) =>
+            cache.add(new Request(path, { cache: "no-store" }))
+          )
+        )
+      )
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting())
   );
@@ -55,7 +63,7 @@ self.addEventListener("fetch", (event) => {
   // Page navigations: fresh HTML when online, cached home page offline.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(request.url, { cache: "no-store", credentials: "same-origin" })
         .then((response) => {
           if (response.ok && (url.pathname === "/" || url.pathname === "/index.html")) {
             const copy = response.clone();
@@ -79,8 +87,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Manifest: always fresh so install metadata updates with deploys.
+  if (url.pathname === "/manifest.webmanifest") {
+    event.respondWith(
+      fetch(request.url, { cache: "no-store", credentials: "same-origin" }).catch(
+        () => caches.match(request, { cacheName: STATIC_CACHE })
+      )
+    );
+    return;
+  }
+
   // Same-origin static assets: serve from cache, refresh in background.
-  if (/\.(?:png|jpg|jpeg|webp|svg|ico|webmanifest|txt)$/.test(url.pathname)) {
+  if (/\.(?:png|jpg|jpeg|webp|svg|ico|txt)$/.test(url.pathname)) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
         const cached = await cache.match(request);
