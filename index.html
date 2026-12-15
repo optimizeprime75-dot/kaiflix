@@ -1038,6 +1038,67 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
   transform:translateX(-100%);animation:upShimmer 1.4s ease-in-out infinite}
 @keyframes upShimmer{to{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){.upcoming-skeleton::after{animation:none}}
+
+/* ===== UPCOMING SEARCH + RECENTLY VIEWED REMOVE (2026-12-15 preview) =====
+   Liquid glass kept, no new backdrop-blur, transform/opacity only. */
+.upcoming-search-wrap{position:relative;margin-top:16px;max-width:560px}
+.upcoming-search-wrap .up-search-ico{position:absolute;left:16px;top:50%;
+  transform:translateY(-50%);width:18px;height:18px;color:#7dd3fc;pointer-events:none}
+#upcomingSearch{width:100%;box-sizing:border-box;padding:13px 46px 13px 44px;
+  border-radius:999px;border:1px solid rgba(125,211,252,.45);color:#eaf6ff;
+  background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),rgba(4,14,28,.72);
+  font:inherit;font-size:14.5px;font-weight:700;outline:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 26px rgba(0,0,0,.35);
+  transition:border-color .2s ease,box-shadow .2s ease}
+#upcomingSearch::placeholder{color:rgba(203,225,245,.62);font-weight:600}
+#upcomingSearch:focus{border-color:rgba(56,189,248,.9);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 0 3px rgba(34,211,238,.22),0 10px 26px rgba(0,0,0,.35)}
+#upcomingSearch::-webkit-search-cancel-button{display:none}
+.upcoming-search-clear{position:absolute;right:7px;top:50%;transform:translateY(-50%);
+  width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.28);
+  background:rgba(244,63,94,.22);color:#ffe4e6;cursor:pointer;font-size:15px;
+  font-weight:900;line-height:1;display:grid;place-items:center;
+  transition:transform .18s ease,background .18s ease}
+.upcoming-search-clear:hover{background:rgba(244,63,94,.45);transform:translateY(-50%) scale(1.06)}
+.upcoming-search-clear.hidden{display:none}
+.upcoming-noresults{margin:24px 0;padding:36px 22px;border-radius:26px;text-align:center;
+  background:linear-gradient(150deg,rgba(255,255,255,.09),rgba(255,255,255,.03)),rgba(7,18,34,.66);
+  border:1px solid rgba(244,63,94,.4);color:#e8f2fa}
+.upcoming-noresults strong{display:block;font-size:17px;margin-bottom:7px}
+.upcoming-noresults p{margin:0 0 16px;color:var(--muted);font-size:13.5px;font-weight:600}
+.upcoming-noresults .up-clear-btn{padding:10px 24px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.35);color:#fff;background:var(--accent-grad);
+  font:inherit;font-weight:850;font-size:13px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 20px rgba(34,211,238,.28);
+  transition:transform .2s ease}
+.upcoming-noresults .up-clear-btn:hover{transform:translateY(-2px)}
+/* Recently Viewed remove */
+.recent-remove-btn{position:absolute;top:46px;right:6px;z-index:3;display:grid;
+  place-items:center;width:28px;height:28px;padding:0;border-radius:50%;
+  border:1px solid rgba(255,255,255,.34);background:rgba(120,10,32,.78);
+  color:#ffe4e6;cursor:pointer;font-size:13px;font-weight:900;line-height:1;
+  box-shadow:0 2px 8px rgba(0,0,0,.35);
+  transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.recent-remove-btn:hover{background:rgba(225,29,72,.92);border-color:rgba(255,255,255,.6);
+  transform:scale(1.1)}
+.recent-remove-btn:focus-visible{outline:none;border-color:#fda4af;
+  box-shadow:0 0 0 3px rgba(244,63,94,.35)}
+.row-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.recent-clear-all{padding:7px 15px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(244,63,94,.55);background:rgba(244,63,94,.14);
+  color:#fecdd3;font:inherit;font-size:12px;font-weight:850;
+  transition:transform .18s ease,background .18s ease}
+.recent-clear-all:hover{background:rgba(244,63,94,.32);transform:translateY(-1px)}
+@media(max-width:700px){
+  .upcoming-search-wrap{max-width:none}
+  #upcomingSearch{font-size:14px;padding:12px 44px 12px 42px}
+  .recent-remove-btn{width:26px;height:26px;top:44px;font-size:12px}
+  .recent-clear-all{padding:6px 12px;font-size:11.5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .upcoming-search-clear,.recent-remove-btn,.recent-clear-all,
+  .upcoming-noresults .up-clear-btn{transition:none}
+}
 </style>
 </head>
 
@@ -1168,11 +1229,21 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
     <div class="upcoming-head">
       <h2 id="upcomingTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Upcoming Releases</h2>
       <p class="section-subtitle" id="upcomingSubtitle">Movies, series and anime coming soon — tap Request and we will try to add it on KaiFlix.</p>
+      <div class="upcoming-search-wrap">
+        <svg class="up-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="upcomingSearch" type="search" placeholder="Search upcoming titles..." aria-label="Search upcoming titles" autocomplete="off">
+        <button type="button" class="upcoming-search-clear hidden" id="upcomingSearchClear" aria-label="Clear upcoming search" title="Clear search">✕</button>
+      </div>
     </div>
     <div class="upcoming-grid" id="upcomingGrid"></div>
     <p class="upcoming-count-label hidden" id="upcomingCountLabel" role="status"></p>
     <div class="upcoming-more-wrap hidden" id="upcomingMoreWrap">
       <button type="button" class="upcoming-more" id="upcomingMoreBtn">Show more</button>
+    </div>
+    <div class="upcoming-noresults hidden" id="upcomingNoResults" role="status">
+      <strong id="upcomingNoResultsTitle">No upcoming title found</strong>
+      <p>Try another name, or clear the search to see every upcoming release.</p>
+      <button type="button" class="up-clear-btn" id="upcomingNoResultsClear">Clear search</button>
     </div>
     <div class="upcoming-empty hidden" id="upcomingEmpty" role="status">
       <strong>No upcoming releases right now</strong>
@@ -1581,6 +1652,22 @@ function makeWatchlistButton(t, detailStyle) {
       active ? "In Watchlist" : "Add to Watchlist";
   }
   return btn;
+}
+
+function removeRecentlyViewed(id) {
+  const numericId = Number(id);
+  writeStoredIds(RECENTLY_VIEWED_KEY,
+    readStoredIds(RECENTLY_VIEWED_KEY).filter(item => item !== numericId));
+  const scrollY = window.scrollY;
+  render();
+  window.scrollTo(0, scrollY);
+}
+
+function clearRecentlyViewed() {
+  writeStoredIds(RECENTLY_VIEWED_KEY, []);
+  const scrollY = window.scrollY;
+  render();
+  window.scrollTo(0, scrollY);
 }
 
 function recordRecentlyViewed(id) {
@@ -1993,7 +2080,7 @@ async function openCollection(idValue) {
 }
 
 /* POSTER CARD (used in rows and in the search/filter grid) */
-function makeCard(t) {
+function makeCard(t, opts) {
   const card = document.createElement("article");
   card.className = "card";
 
@@ -2019,6 +2106,22 @@ function makeCard(t) {
   }
 
   poster.appendChild(makeWatchlistButton(t, false));
+
+  if (opts && opts.recentRemove) {
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "recent-remove-btn";
+    removeBtn.dataset.recentRemoveId = String(t.id);
+    removeBtn.textContent = "✕";
+    removeBtn.title = "Remove from Recently Viewed";
+    removeBtn.setAttribute("aria-label",
+      "Remove " + (t.title || "this title") + " from Recently Viewed");
+    removeBtn.addEventListener("click", event => {
+      event.stopPropagation();
+      removeRecentlyViewed(t.id);
+    });
+    poster.appendChild(removeBtn);
+  }
 
   const info = document.createElement("div");
   info.className = "info";
@@ -2048,7 +2151,7 @@ function makeCard(t) {
   return card;
 }
 
-function addRow(label, list, seeAllCategory) {
+function addRow(label, list, seeAllCategory, opts) {
   if (!list.length) return;
 
   const section = document.createElement("section");
@@ -2060,6 +2163,20 @@ function addRow(label, list, seeAllCategory) {
   const heading = document.createElement("h2");
   heading.textContent = label;
   head.appendChild(heading);
+
+  if (opts && opts.recentRemove) {
+    const actions = document.createElement("div");
+    actions.className = "row-actions";
+    const clearAll = document.createElement("button");
+    clearAll.type = "button";
+    clearAll.className = "recent-clear-all";
+    clearAll.id = "recentClearAllBtn";
+    clearAll.textContent = "Clear all";
+    clearAll.setAttribute("aria-label", "Clear all Recently Viewed titles");
+    clearAll.addEventListener("click", clearRecentlyViewed);
+    actions.appendChild(clearAll);
+    head.appendChild(actions);
+  }
 
   if (seeAllCategory && list.length > 20) {
     const more = document.createElement("button");
@@ -2076,7 +2193,7 @@ function addRow(label, list, seeAllCategory) {
   const row = document.createElement("div");
   row.className = "row";
   const rowFragment = document.createDocumentFragment();
-  list.slice(0, 20).forEach(t => rowFragment.appendChild(makeCard(t)));
+  list.slice(0, 20).forEach(t => rowFragment.appendChild(makeCard(t, opts)));
   row.appendChild(rowFragment);
 
   section.append(head, row);
@@ -2266,7 +2383,7 @@ function render() {
   grid.classList.toggle("hidden", browsing);
 
   if (browsing) {
-    addRow("Recently Viewed", storedTitles(RECENTLY_VIEWED_KEY), "");
+    addRow("Recently Viewed", storedTitles(RECENTLY_VIEWED_KEY), "", {recentRemove:true});
     addRow("Latest Added", titles.slice(0, 15), "");
     addRow("Top Rated",
       sortTitles(titles.filter(t => validImdbRating(t.imdb_rating) !== null), "rating")
@@ -3686,6 +3803,7 @@ function upcomingHue(title) {
 const UPCOMING_PAGE_SIZE = 24;
 let upcomingVisibleCount = UPCOMING_PAGE_SIZE;
 let upcomingCurrentList = null;
+let upcomingSearchQuery = "";
 function renderUpcomingPage(sourceList, keepCount) {
   const gridEl = document.getElementById("upcomingGrid");
   const emptyBox = document.getElementById("upcomingEmpty");
@@ -3696,7 +3814,12 @@ function renderUpcomingPage(sourceList, keepCount) {
     .filter(item => item.days >= 0)
     .sort((a, b) => a.days - b.days);
   upcomingCurrentList = sourceList || UPCOMING_RELEASES;
-  const visible = list.slice(0, upcomingVisibleCount);
+  const query = upcomingSearchQuery.trim().toLowerCase();
+  const filtered = query
+    ? list.filter(item => [item.title, item.category, item.where]
+        .some(value => String(value || "").toLowerCase().includes(query)))
+    : list;
+  const visible = filtered.slice(0, upcomingVisibleCount);
   gridEl.replaceChildren();
   const fragment = document.createDocumentFragment();
   visible.forEach(item => {
@@ -3755,15 +3878,31 @@ function renderUpcomingPage(sourceList, keepCount) {
   });
   gridEl.appendChild(fragment);
   emptyBox.classList.toggle("hidden", list.length > 0);
-  gridEl.classList.toggle("hidden", list.length === 0);
+  gridEl.classList.toggle("hidden", visible.length === 0);
+  const noResults = document.getElementById("upcomingNoResults");
+  if (noResults) {
+    const showNoResults = !!query && filtered.length === 0 && list.length > 0;
+    noResults.classList.toggle("hidden", !showNoResults);
+    if (showNoResults) {
+      document.getElementById("upcomingNoResultsTitle").textContent =
+        'No upcoming title found for "' + upcomingSearchQuery.trim() + '"';
+    }
+  }
   const countLabel = document.getElementById("upcomingCountLabel");
   const moreWrap = document.getElementById("upcomingMoreWrap");
   if (countLabel && moreWrap) {
-    const total = list.length;
-    countLabel.textContent = total >= 100
-      ? "100+ upcoming titles — showing " + visible.length + " of " + total
-      : "Showing " + visible.length + " of " + total + " upcoming titles";
-    countLabel.classList.toggle("hidden", total === 0);
+    const total = filtered.length;
+    if (query) {
+      countLabel.textContent = total === 1
+        ? '1 found for "' + upcomingSearchQuery.trim() + '"'
+        : total + ' found for "' + upcomingSearchQuery.trim() +
+          '" — showing ' + visible.length + " of " + total;
+    } else {
+      countLabel.textContent = total >= 100
+        ? "100+ upcoming titles — showing " + visible.length + " of " + total
+        : "Showing " + visible.length + " of " + total + " upcoming titles";
+    }
+    countLabel.classList.toggle("hidden", list.length === 0);
     moreWrap.classList.toggle("hidden", visible.length >= total);
     const moreBtn = document.getElementById("upcomingMoreBtn");
     if (moreBtn) moreBtn.textContent =
@@ -3776,6 +3915,42 @@ document.addEventListener("click", (event) => {
     renderUpcomingPage(upcomingCurrentList, true);
   }
 });
+/* Upcoming page's own search — separate from the main catalog search.
+   Filters the whole loaded upcoming list live as the visitor types. */
+(function initUpcomingSearch() {
+  const input = document.getElementById("upcomingSearch");
+  const clearBtn = document.getElementById("upcomingSearchClear");
+  const noResultsClear = document.getElementById("upcomingNoResultsClear");
+  if (!input) return;
+  let debounce = null;
+  function applySearch() {
+    upcomingSearchQuery = input.value;
+    if (clearBtn) clearBtn.classList.toggle("hidden", !input.value);
+    upcomingVisibleCount = UPCOMING_PAGE_SIZE;
+    if (upcomingCurrentList) renderUpcomingPage(upcomingCurrentList, true);
+  }
+  function clearSearch(focusInput) {
+    input.value = "";
+    upcomingSearchQuery = "";
+    if (clearBtn) clearBtn.classList.add("hidden");
+    upcomingVisibleCount = UPCOMING_PAGE_SIZE;
+    if (upcomingCurrentList) renderUpcomingPage(upcomingCurrentList, true);
+    if (focusInput) input.focus();
+  }
+  input.addEventListener("input", () => {
+    if (clearBtn) clearBtn.classList.toggle("hidden", !input.value);
+    clearTimeout(debounce);
+    debounce = setTimeout(applySearch, 90);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && input.value) {
+      event.preventDefault();
+      clearSearch(false);
+    }
+  });
+  if (clearBtn) clearBtn.addEventListener("click", () => clearSearch(true));
+  if (noResultsClear) noResultsClear.addEventListener("click", () => clearSearch(true));
+})();
 /* TMDB auto list via /api/upcoming (server holds the key). Falls back
    to the curated UPCOMING_RELEASES list when TMDB is not configured,
    unreachable, or returns nothing. Result cached for this page session. */
@@ -3787,6 +3962,8 @@ function renderUpcomingSkeleton() {
   gridEl.replaceChildren();
   gridEl.classList.remove("hidden");
   emptyBox.classList.add("hidden");
+  const noResults = document.getElementById("upcomingNoResults");
+  if (noResults) noResults.classList.add("hidden");
   gridEl.setAttribute("aria-busy", "true");
   for (let i = 0; i < 6; i++) {
     const sk = document.createElement("div");
