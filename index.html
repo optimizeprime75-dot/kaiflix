@@ -785,6 +785,136 @@ footer{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(4,12,24
   .card:hover,.collection-card:hover,.season-card:hover,.episode-card:hover{transform:none}
   .card:hover .poster img{transform:none}
 }
+
+/* ===== MULTICOLOR LIQUID GLASS (2026-12-15 preview) =====
+   Friend's palette: blue/cyan + gold + red on deep navy glass.
+   Hierarchy, not rainbow: cyan = interactive/active, gold = rating/
+   premium, red = Watch/play/logo spark only. Smoothness layer above
+   is untouched: no new backdrop-blur, no animated gradients,
+   transitions stay transform/opacity/background. */
+:root{
+  --kf-cyan:#22d3ee;--kf-blue:#2563eb;--kf-gold:#f5c451;--kf-gold-light:#ffe3a0;
+  --kf-red:#f43f5e;--kf-red-deep:#dc2626;
+  --red-grad:linear-gradient(145deg,#fb7185,#e11d48 55%,#9f1239);
+  --red-glow:0 10px 26px rgba(225,29,72,.34);
+  --gold-grad:linear-gradient(145deg,#ffe3a0,#f5c451 55%,#d97706);
+}
+/* Ambient colour fields: static gradients only (cyan left, faint
+   gold top-right, whisper of red low) — zero animation cost. */
+body{background:
+  radial-gradient(1000px 500px at 88% -10%,rgba(245,196,81,.10),transparent 60%),
+  radial-gradient(1100px 540px at -8% -6%,rgba(34,211,238,.17),transparent 60%),
+  radial-gradient(900px 620px at 50% 115%,rgba(225,29,72,.07),transparent 62%),
+  #030b16}
+.hero{background:
+  radial-gradient(ellipse at 50% 16%,rgba(34,211,238,.20),transparent 55%),
+  radial-gradient(ellipse at 88% 0%,rgba(245,196,81,.10),transparent 48%),
+  radial-gradient(ellipse at 8% 100%,rgba(225,29,72,.08),transparent 50%)}
+/* Logo: cyan Flix, red spark */
+.logo .logo-spark,.intro-brand .logo-spark{color:var(--kf-red);
+  text-shadow:0 0 16px rgba(244,63,94,.65)}
+.intro-line{background:linear-gradient(90deg,transparent,#22d3ee 35%,#f5c451 65%,#f43f5e,transparent);
+  box-shadow:0 0 16px rgba(34,211,238,.45)}
+.intro-tagline{color:var(--kf-gold)}
+/* Nav: icon with small name label beneath, cyan active pill */
+nav a{display:inline-flex;flex-direction:column;align-items:center;gap:2px;
+  padding:7px 14px 6px;font-size:11px;line-height:1.1;position:relative}
+nav a .nav-ico{width:19px;height:19px;flex:0 0 auto;color:#7dd3fc;
+  transition:transform .2s ease,color .2s ease}
+nav a:hover .nav-ico,nav a:focus-visible .nav-ico{color:var(--kf-gold-light);transform:translateY(-1px)}
+nav a.active{color:#fff;background:var(--accent-grad);
+  border-color:rgba(255,255,255,.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(34,211,238,.30)}
+nav a.active .nav-ico{color:#fff}
+/* Watchlist nav: gold bookmark + count badge */
+nav a[data-nav-watchlist] .nav-ico{color:var(--kf-gold)}
+nav a[data-nav-watchlist]:hover .nav-ico{color:var(--kf-gold-light)}
+nav a[data-nav-watchlist].active{background:var(--gold-grad);color:#241a04;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 22px rgba(245,196,81,.32)}
+nav a[data-nav-watchlist].active .nav-ico{color:#241a04}
+.nav-badge{position:absolute;top:3px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--gold-grad);color:#241a04;font-size:10px;font-weight:900;line-height:1}
+.nav-badge[hidden]{display:none}
+nav a[data-nav-watchlist].active .nav-badge{background:rgba(36,26,4,.85);color:var(--kf-gold-light)}
+/* Watchlist page: liquid glass, no extra blur (translucent fills) */
+#watchlistPage{display:none;padding:0 5%}
+.watchlist-head{margin-top:26px;padding:22px 24px;border-radius:26px;
+  background:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(245,196,81,.06)),rgba(7,18,34,.66);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 14px 34px rgba(0,0,0,.42)}
+.watchlist-head h2{display:flex;align-items:center;gap:11px}
+.watchlist-head h2 svg{width:27px;height:27px;color:var(--kf-gold);flex:0 0 auto}
+.watchlist-head .section-subtitle{margin-top:7px}
+.watchlist-empty{margin:24px 0 8px;padding:38px 22px;border-radius:26px;text-align:center;
+  background:linear-gradient(150deg,rgba(255,255,255,.09),rgba(255,255,255,.03)),rgba(7,18,34,.66);
+  border:1px solid rgba(245,196,81,.45);color:#e8f2fa}
+.watchlist-empty svg{width:46px;height:46px;color:var(--kf-gold);margin-bottom:12px}
+.watchlist-empty strong{display:block;font-size:18px;color:var(--kf-gold-light)}
+.watchlist-empty p{margin:8px auto 18px;max-width:420px;color:var(--muted);font-size:13px;line-height:1.65}
+.watchlist-browse{padding:12px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);
+  color:#fff;background:var(--accent-grad);font-weight:850;font-size:13px;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 26px rgba(34,211,238,.3);
+  transition:transform .2s ease}
+.watchlist-browse:hover{transform:translateY(-2px)}
+@media(max-width:700px){#watchlistPage{padding:0 4%}.watchlist-head{padding:18px}}
+/* Search: gold icon, cyan focus (unchanged focus ring) */
+.search-icon{color:var(--kf-gold)}
+/* Carousel: centre slide cyan border + gold rim light, gold dot */
+.slide[data-pos="0"]{border-color:rgba(56,189,248,.7);
+  box-shadow:0 16px 38px rgba(0,0,0,.55),0 0 26px rgba(34,211,238,.22),inset 0 0 0 1px rgba(245,196,81,.35)}
+.dot.active{background:linear-gradient(90deg,#ffe3a0,#f59e0b);
+  box-shadow:0 0 12px rgba(245,196,81,.65)}
+/* RED = Watch / play primary CTA only */
+.hero-actions .hero-primary,.movie-actions .hero-primary,
+.episode-actions a.watch,.trailer-play .trailer-icon{
+  color:#fff;background:var(--red-grad);border:1px solid rgba(255,255,255,.38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 8px rgba(80,7,36,.45),var(--red-glow)}
+.hero-actions .hero-primary:hover,.movie-actions .hero-primary:hover,
+.episode-actions a.watch:hover{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -3px 8px rgba(80,7,36,.4),0 14px 32px rgba(225,29,72,.45)}
+/* GOLD = premium explore + rating highlights */
+.hero-links .hero-primary{color:#241a04;background:var(--gold-grad);
+  border:1px solid rgba(255,255,255,.5);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -3px 8px rgba(146,64,14,.4),0 10px 26px rgba(245,196,81,.30)}
+.hero-links .hero-primary:hover{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -3px 8px rgba(146,64,14,.35),0 14px 32px rgba(245,196,81,.42)}
+.imdb-rating,.imdb-star{color:var(--kf-gold)!important}
+.imdb-rating.on-poster{border-color:rgba(245,196,81,.6)}
+.detail-description .detail-rating{background:rgba(245,196,81,.12);
+  border:1px solid rgba(245,196,81,.5);color:var(--kf-gold-light)}
+/* Section headings: cyan-to-gold accent bar */
+.catalog-top h2::before,.row-head h2::before{
+  background:linear-gradient(180deg,#38bdf8,#2563eb 55%,#f5c451);
+  box-shadow:0 0 12px rgba(34,211,238,.45)}
+.see-all{color:#7dd3fc}
+.see-all:hover{color:var(--kf-gold-light)}
+/* Cards: cyan hover identity, gold watchlist-active */
+.card:hover{border-color:rgba(56,189,248,.65)}
+.watchlist-btn.active,.watchlist-detail-btn.active{color:#241a04;
+  background:var(--gold-grad);border-color:rgba(255,255,255,.55)}
+.watchlist-btn:hover{border-color:rgba(245,196,81,.85);color:var(--kf-gold-light)}
+/* Filters stay cyan-active; request FAB gets gold accent */
+.request-fab{border-color:rgba(245,196,81,.55);color:var(--kf-gold-light)}
+.request-fab:hover,.request-fab:focus-visible{background:rgba(245,196,81,.16);
+  border-color:rgba(255,227,160,.85);color:#fff}
+.announcement-badge.important{color:var(--kf-gold-light);
+  background:rgba(245,196,81,.14);border:1px solid rgba(245,196,81,.4)}
+footer strong{color:#38bdf8}
+/* Mobile bottom nav: icon over label, clear active pill */
+@media(max-width:700px){
+  /* smoothness layer re-added header blur, which traps the fixed
+     bottom nav inside the header; restore transparent mobile header */
+  header{background:none;border:0;box-shadow:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none}
+  nav a{flex-direction:column;gap:2px;padding:7px 2px 6px;font-size:10.5px;line-height:1.1;position:relative}
+  nav a .nav-ico{width:20px;height:20px}
+  .nav-badge{position:absolute;top:3px;right:calc(50% - 20px);min-width:16px;height:16px;font-size:9px}
+  nav a.active .nav-ico{transform:translateY(-1px)}
+}
+@media(prefers-reduced-motion:reduce){
+  nav a .nav-ico{transition:none}
+}
 </style>
 </head>
 
@@ -793,19 +923,20 @@ footer{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(4,12,24
 <!-- KAIFlix CINEMATIC INTRO -->
 <div class="intro-screen" id="introScreen" aria-hidden="true">
   <div class="intro-content">
-    <div class="intro-brand">Kai<span>Flix</span> ✦</div>
+    <div class="intro-brand">Kai<span>Flix</span> <span class="logo-spark">✦</span></div>
     <div class="intro-line"></div>
     <p class="intro-tagline">YOUR ENTERTAINMENT DESTINATION</p>
   </div>
 </div>
 
 <header>
-  <div class="logo" id="logo">Kai<span>Flix</span> ✦</div>
+  <div class="logo" id="logo">Kai<span>Flix</span> <span class="logo-spark">✦</span></div>
   <nav aria-label="Main navigation">
-    <a href="#home">Home</a>
-    <a href="#catalog" data-nav-cat="Movie">Movies</a>
-    <a href="#catalog" data-nav-cat="TV Series">Series</a>
-    <a href="#catalog" data-nav-cat="Anime">Anime</a>
+    <a href="#home" data-nav-home class="active" aria-current="page"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span></a>
+    <a href="#catalog" data-nav-cat="Movie"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span>Movies</span></a>
+    <a href="#catalog" data-nav-cat="TV Series"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m8 2 4 4 4-4"/><path d="m10.5 10 4.5 2.5-4.5 2.5Z" fill="currentColor" stroke="none"/></svg><span>Series</span></a>
+    <a href="#catalog" data-nav-cat="Anime"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></svg><span>Anime</span></a>
+    <a href="#watchlist" data-nav-watchlist aria-label="My Watchlist"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/></svg><span>Watchlist</span><span class="nav-badge" id="watchlistCount" hidden>0</span></a>
   </nav>
 </header>
 
@@ -885,6 +1016,23 @@ footer{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(4,12,24
     <div id="rows"></div>
     <div class="grid hidden" id="grid"></div>
     <p id="empty" hidden>No titles found. Try another search.</p>
+  </section>
+
+  <section id="watchlistPage" aria-labelledby="watchlistTitle">
+    <div class="collections-actions">
+      <button type="button" class="back-btn" id="watchlistBackBtn">← Back to Home</button>
+    </div>
+    <div class="watchlist-head">
+      <h2 id="watchlistTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/></svg>My Watchlist</h2>
+      <p class="section-subtitle" id="watchlistSubtitle">Titles you saved to watch later.</p>
+    </div>
+    <div class="watchlist-empty hidden" id="watchlistEmpty" role="status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/></svg>
+      <strong>Your watchlist is empty</strong>
+      <p>Tap the bookmark icon on any poster to save movies, series and anime here for later.</p>
+      <button type="button" class="watchlist-browse" id="watchlistBrowseBtn">Browse Titles</button>
+    </div>
+    <div class="grid" id="watchlistGrid"></div>
   </section>
 
   <section id="collections" aria-labelledby="collectionsTitle">
@@ -1071,6 +1219,7 @@ const status = document.getElementById("status");
 const empty = document.getElementById("empty");
 const catalog = document.getElementById("catalog");
 const collectionsSection = document.getElementById("collections");
+const watchlistPage = document.getElementById("watchlistPage");
 const collectionsTitle = document.getElementById("collectionsTitle");
 const collectionsSubtitle = document.getElementById("collectionsSubtitle");
 const collectionsStatus = document.getElementById("collectionsStatus");
@@ -1157,7 +1306,65 @@ function storedTitles(key) {
   return readStoredIds(key).map(id => byId.get(id)).filter(Boolean);
 }
 
+function updateWatchlistNav() {
+  const count = readStoredIds(WATCHLIST_KEY).length;
+  const badge = document.getElementById("watchlistCount");
+  if (badge) {
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+  }
+}
+
+function renderWatchlistPage() {
+  const saved = storedTitles(WATCHLIST_KEY);
+  const gridEl = document.getElementById("watchlistGrid");
+  const emptyBox = document.getElementById("watchlistEmpty");
+  const subtitle = document.getElementById("watchlistSubtitle");
+  gridEl.replaceChildren();
+  const fragment = document.createDocumentFragment();
+  saved.forEach(t => fragment.appendChild(makeCard(t)));
+  gridEl.appendChild(fragment);
+  emptyBox.classList.toggle("hidden", saved.length > 0);
+  gridEl.classList.toggle("hidden", saved.length === 0);
+  subtitle.textContent = saved.length
+    ? saved.length + (saved.length === 1 ? " saved title" : " saved titles") +
+      " — tap a poster to open it, bookmark to remove."
+    : "Titles you saved to watch later.";
+  updateWatchlistNav();
+}
+
+function showWatchlist() {
+  routeToken++;
+  document.title = "My Watchlist | KaiFlix";
+  setReportContext("", "");
+  hero.style.display = "none";
+  catalog.style.display = "none";
+  detail.style.display = "none";
+  collectionsSection.style.display = "none";
+  watchlistPage.style.display = "block";
+  document.querySelectorAll("nav a").forEach(link => {
+    const on = link.hasAttribute("data-nav-watchlist");
+    link.classList.toggle("active", on);
+    if (on) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  renderWatchlistPage();
+  window.scrollTo(0, 0);
+}
+
+async function openWatchlistPage() {
+  await ensureTitlesLoaded();
+  showWatchlist();
+}
+
+function openWatchlist(event) {
+  if (event) event.preventDefault();
+  if (location.hash === "#watchlist") showWatchlist();
+  else navigateTo("/#watchlist");
+}
+
 function updateWatchlistButtons() {
+  updateWatchlistNav();
   const saved = new Set(readStoredIds(WATCHLIST_KEY));
   document.querySelectorAll("[data-watchlist-id]").forEach(btn => {
     const active = saved.has(Number(btn.dataset.watchlistId));
@@ -1181,7 +1388,9 @@ function toggleWatchlist(t) {
   writeStoredIds(WATCHLIST_KEY, next);
   updateWatchlistButtons();
 
-  // Refresh the catalog rows so the My Watchlist row appears/disappears at once.
+  if (watchlistPage.style.display === "block") renderWatchlistPage();
+
+  // Refresh the catalog rows so bookmark states stay in sync at once.
   // On a detail or collections page the catalog re-renders when it is shown again.
   if (getComputedStyle(catalog).display !== "none" &&
       getComputedStyle(detail).display === "none") {
@@ -1363,6 +1572,14 @@ function setCategory(value) {
   document.querySelectorAll(".filters button").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.cat === value);
   });
+  document.querySelectorAll("nav a").forEach(link => {
+    const on = value === "All"
+      ? link.hasAttribute("data-nav-home")
+      : link.dataset.navCat === value;
+    link.classList.toggle("active", on);
+    if (on) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
   render();
 }
 
@@ -1423,6 +1640,7 @@ function showCollectionsShell(title, subtitle, backLabel) {
   catalog.style.display = "none";
   detail.style.display = "none";
   collectionsSection.style.display = "block";
+  watchlistPage.style.display = "none";
   collectionsTitle.textContent = title;
   collectionsSubtitle.textContent = subtitle;
   collectionsBackBtn.textContent = backLabel;
@@ -1900,7 +2118,6 @@ function render() {
   grid.classList.toggle("hidden", browsing);
 
   if (browsing) {
-    addRow("My Watchlist", storedTitles(WATCHLIST_KEY), "");
     addRow("Recently Viewed", storedTitles(RECENTLY_VIEWED_KEY), "");
     addRow("Latest Added", titles.slice(0, 15), "");
     addRow("Top Rated",
@@ -2606,6 +2823,7 @@ function showCatalog() {
   collectionsSection.style.display = "none";
   catalog.style.display = "";
   hero.style.display = "";
+  watchlistPage.style.display = "none";
   window.scrollTo(0, 0);
   render();
 }
@@ -2616,6 +2834,7 @@ function showDetailLoading(message) {
   collectionsSection.style.display = "none";
   hero.style.display = "none";
   detail.style.display = "block";
+  watchlistPage.style.display = "none";
   detailContent.replaceChildren();
   detailStatus.textContent = message || "Loading...";
   setBreadcrumb([{label:"Home",action:goHome}]);
@@ -3289,6 +3508,11 @@ function route() {
     hash = location.hash || "#catalog";
   }
 
+  if (hash === "#watchlist") {
+    openWatchlistPage();
+    return;
+  }
+
   if (hash === "#collections") {
     openCollections();
     return;
@@ -3394,8 +3618,22 @@ search.addEventListener("input", () => {
 });
 
 document.getElementById("logo").addEventListener("click", () => {
+  setCategory("All");
   goHome();
 });
+document.querySelector("[data-nav-home]").addEventListener("click", () => {
+  setCategory("All");
+});
+document.querySelector("[data-nav-watchlist]").addEventListener("click", openWatchlist);
+document.getElementById("watchlistBackBtn").addEventListener("click", () => {
+  setCategory("All");
+  goHome();
+});
+document.getElementById("watchlistBrowseBtn").addEventListener("click", () => {
+  setCategory("All");
+  goHome();
+});
+updateWatchlistNav();
 
 window.addEventListener("hashchange", routeFromLocation);
 window.addEventListener("popstate", routeFromLocation);
@@ -3404,6 +3642,7 @@ showSkeleton();
 ensureTitlesLoaded();
 
 if (
+  location.hash === "#watchlist" ||
   location.hash === "#collections" ||
   location.hash.startsWith("#collection/") ||
   location.hash.startsWith("#title/") ||
