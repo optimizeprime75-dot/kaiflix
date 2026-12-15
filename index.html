@@ -673,6 +673,118 @@ footer strong{color:#38bdf8}
   header,.hero-info,.report-box,.report-fab,nav,.movie-info{background:rgba(8,22,40,.98)}
   .report-modal{background:rgba(2,6,14,.88)}
 }
+
+/* ===== SMOOTHNESS PASS (2026-12-15 preview) =====
+   Same blue/cyan liquid-glass look, far less repaint work:
+   - backdrop-blur removed from repeated per-card badges/bookmarks
+     (was ~2 blurred elements x every poster card) and from search;
+     fills made more opaque so they read identically over posters.
+   - remaining glass (header, hero panel, mobile nav/logo, FABs,
+     detail panel, modal) keeps blur but at a smaller radius.
+   - fixed colour-field layers no longer animate forever.
+   - shadows trimmed, box-shadow/filter removed from transitions,
+     animations are transform/opacity only. */
+
+/* Colour fields: static, no infinite animation, no permanent layer */
+body::before,body::after{animation:none;will-change:auto}
+
+/* Intro: no animated blur filter */
+.intro-screen::before{filter:none}
+@keyframes introEnter{from{opacity:0;transform:translateY(20px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* Header glass: lighter blur, slightly deeper fill */
+header{background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),rgba(6,16,30,.72);
+  box-shadow:var(--lg-rim),0 10px 26px rgba(0,0,0,.4);
+  -webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%)}
+footer{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(4,12,24,.72)}
+
+/* Search sits over the hero gradient: blur invisible, drop it */
+.search{background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.04)),rgba(5,14,26,.78);
+  box-shadow:var(--lg-rim),0 8px 20px rgba(0,0,0,.35);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  transition:border-color .2s,background .2s}
+.search:focus{box-shadow:var(--lg-rim),0 0 0 3px rgba(34,211,238,.18)}
+
+/* Hero panel + carousel */
+.hero-info{background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(7,18,34,.66);
+  box-shadow:var(--lg-rim),0 12px 30px rgba(0,0,0,.4);
+  -webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%)}
+.slide{transition:transform .5s cubic-bezier(.2,.7,.2,1),opacity .5s;
+  box-shadow:0 10px 24px rgba(0,0,0,.45);will-change:auto}
+.slide[data-pos="0"],.slide[data-pos="1"],.slide[data-pos="-1"]{will-change:transform}
+.slide[data-pos="0"]{box-shadow:0 16px 38px rgba(0,0,0,.55),0 0 26px rgba(34,211,238,.22)}
+.slide[data-pos="x"]{visibility:hidden}
+.dot{transition:background .25s}
+
+/* Buttons: transform-only transitions, no filter/shadow animation */
+.hero-primary,.hero-secondary,.info a,.action-btn,.episode-actions a,.report-submit{
+  transition:transform .2s ease}
+.hero-primary:hover,.info a:hover,.action-btn:hover,.episode-actions a:hover,.report-submit:hover{
+  filter:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 8px rgba(8,47,94,.45),var(--accent-glow)}
+.trailer-play .trailer-icon{transition:transform .25s ease}
+.trailer-play:hover .trailer-icon{filter:none}
+
+/* Cards: no per-card blur badges, cheaper paint, containment */
+.card{contain:layout style;box-shadow:var(--lg-rim),0 6px 16px rgba(0,0,0,.34);
+  transition:transform .25s cubic-bezier(.2,.7,.2,1),border-color .25s}
+.card::after{display:none}
+.card:hover{transform:translateY(-5px);box-shadow:var(--lg-rim),0 14px 30px rgba(0,0,0,.46),0 0 20px rgba(34,211,238,.18)}
+.poster img{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.card:hover .poster img{transform:scale(1.05)}
+.imdb-rating.on-poster{background:rgba(4,12,24,.82);
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+.watchlist-btn{background:rgba(4,12,24,.74);box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  transition:border-color .2s,color .2s,transform .2s}
+.grid .card{content-visibility:auto;contain-intrinsic-size:auto 340px}
+.collection-card{contain:layout style;content-visibility:auto;contain-intrinsic-size:auto 280px;
+  box-shadow:var(--lg-rim),0 8px 20px rgba(0,0,0,.36);
+  transition:transform .25s cubic-bezier(.2,.7,.2,1),border-color .25s}
+.collection-card::after{display:none}
+.collection-card:hover,.collection-card:focus-visible{
+  box-shadow:var(--lg-rim),0 14px 30px rgba(0,0,0,.46),0 0 20px rgba(34,211,238,.16)}
+
+/* Filter tray / chips: static paint, no shadow transitions */
+.filter-bar{box-shadow:var(--lg-rim),0 8px 20px rgba(0,0,0,.3)}
+.filters button{transition:background .2s,border-color .2s,color .2s,transform .2s}
+
+/* Detail page */
+.movie-info{background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(7,18,34,.68);
+  box-shadow:var(--lg-rim),0 12px 30px rgba(0,0,0,.4);
+  -webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
+.movie-page{box-shadow:var(--lg-rim),0 18px 44px rgba(0,0,0,.5)}
+.movie-poster{box-shadow:0 18px 40px rgba(0,0,0,.6),0 0 24px rgba(34,211,238,.14)}
+.season-card,.episode-card{contain:layout style;box-shadow:var(--lg-rim),0 6px 16px rgba(0,0,0,.32);
+  transition:transform .25s,border-color .25s}
+.season-card:hover,.episode-card:hover{box-shadow:var(--lg-rim),0 10px 24px rgba(0,0,0,.4)}
+
+/* FABs + modals: small fixed glass, lighter blur */
+.report-fab{background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(7,18,34,.78);
+  box-shadow:var(--lg-rim),0 10px 26px rgba(0,0,0,.45);
+  -webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%);
+  transition:transform .2s,border-color .2s,background .2s}
+.report-modal{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.report-box{background:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(8,22,40,.78);
+  box-shadow:var(--lg-rim),0 24px 60px rgba(0,0,0,.6);
+  -webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%)}
+.ios-install-hint{background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(7,18,34,.85);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+
+/* Mobile floating logo + bottom nav: lighter blur, deeper fill */
+@media(max-width:700px){
+  .logo{background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(6,16,30,.78);
+    box-shadow:var(--lg-rim),0 8px 22px rgba(0,0,0,.4);
+    -webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%)}
+  nav{background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.04)),rgba(6,16,30,.82);
+    box-shadow:var(--lg-rim),0 12px 32px rgba(0,0,0,.5);
+    -webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%)}
+  .card:hover{transform:none}
+  .card:hover .poster img{transform:none}
+}
+@media(hover:none){
+  .card:hover,.collection-card:hover,.season-card:hover,.episode-card:hover{transform:none}
+  .card:hover .poster img{transform:none}
+}
 </style>
 </head>
 
@@ -1934,7 +2046,10 @@ function buildHero() {
     slide.tabIndex = 0;
     slide.setAttribute("role", "button");
     slide.setAttribute("aria-label", t.title || "Title");
-    slide.appendChild(makePoster(t.poster_url, t.title));
+    const heroPoster = makePoster(t.poster_url, t.title);
+    const heroImg = heroPoster.querySelector("img");
+    if (heroImg && i < 3) { heroImg.loading = "eager"; heroImg.fetchPriority = "high"; }
+    slide.appendChild(heroPoster);
 
     slide.addEventListener("click", () => {
       if (i === current) {
@@ -2579,6 +2694,8 @@ function makeTrailer(t) {
 
   const thumb = document.createElement("img");
   thumb.alt = "";
+  thumb.loading = "lazy";
+  thumb.decoding = "async";
   thumb.loading = "lazy";
   thumb.decoding = "async";
   thumb.src = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
