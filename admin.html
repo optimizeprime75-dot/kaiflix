@@ -100,7 +100,13 @@ button.full{width:100%;margin-top:16px}
 
 /* ===== TEXT ===== */
 .hint,.meta{color:var(--muted);font-size:13px;line-height:1.55}
-.message{margin-top:10px;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.message{margin-top:10px;overflow-wrap:anywhere;font-size:14px;line-height:1.5;white-space:pre-line}
+.dup-warning{margin-top:8px;padding:10px 12px;border:1px solid rgba(251,191,36,.45);border-radius:12px;background:rgba(251,191,36,.08);color:#fde68a;font-size:13px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line}
+.tmdb-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.tmdb-row button{flex:0 1 auto}
+.tmdb-key-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;margin-top:4px}
+.tmdb-key-row label{margin-top:0}
+@media(max-width:520px){.tmdb-key-row{grid-template-columns:1fr 1fr}.tmdb-key-row>div{grid-column:1/-1}}
 .error{color:#f87171!important}
 .ok{color:#4ade80!important}
 hr{border:0;border-top:1px solid var(--line);margin:20px 0}
@@ -284,6 +290,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <form id="addForm">
 <label for="title">Title *</label>
 <input id="title" required maxlength="200" placeholder="Movie or series name">
+<div id="addDupWarning" class="dup-warning" role="alert" hidden></div>
 
 <div class="field-row">
 <div>
@@ -313,6 +320,21 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <p class="hint">Optional. Enter the movie or series IMDb rating, from 0 to 10.</p>
 </div>
 </div>
+
+<div class="tmdb-row">
+<button id="addTmdbFetch" type="button" class="secondary">✨ Fetch from TMDB</button>
+<span class="hint">Fills empty poster, backdrop, description, year and genres from TMDB. IMDb rating is never changed.</span>
+</div>
+
+<div class="tmdb-key-row">
+<div>
+<label for="tmdbKey">TMDB API Key</label>
+<input id="tmdbKey" type="password" autocomplete="off" placeholder="Paste your TMDB API key">
+</div>
+<button id="tmdbKeySave" type="button" class="secondary">Save Key</button>
+<button id="tmdbKeyClear" type="button" class="secondary">Clear</button>
+</div>
+<p class="hint" id="tmdbKeyMsg">Stored only in this browser. Get a free key at themoviedb.org → Settings → API.</p>
 
 <label for="poster">Poster Image URL</label>
 <input id="poster" type="url" placeholder="https://image.tmdb.org/t/p/w500/...">
@@ -360,6 +382,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <form id="editForm">
 <label for="editTitle">Title *</label>
 <input id="editTitle" required maxlength="200">
+<div id="editDupWarning" class="dup-warning" role="alert" hidden></div>
 
 <div class="field-row">
 <div>
@@ -382,6 +405,11 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <input id="editImdbRating" type="number" min="0" max="10" step="0.1" placeholder="e.g. 8.5">
 <p class="hint">Optional. Leave blank if no rating is available.</p>
 </div>
+</div>
+
+<div class="tmdb-row">
+<button id="editTmdbFetch" type="button" class="secondary">✨ Fetch from TMDB</button>
+<span class="hint">Fills empty fields only, using the TMDB API key saved in the Add panel. IMDb rating is never changed.</span>
 </div>
 
 <label for="editPoster">Poster Image URL</label>
@@ -1911,6 +1939,266 @@ const editGenres=makePicker("editGenrePicker",TAX.genre);
 const editCats=makePicker("editCategoryPicker",TAX.category);
 loadTaxonomy(TAX.genre);
 loadTaxonomy(TAX.category);
+
+/* ===== Phase 2: duplicate warning + TMDB auto-fill (front-end only) ===== */
+const TMDB_KEY_STORAGE="kaiflixTmdbApiKey";
+
+function normalizeTitle(value){
+  return String(value??"").toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu," ")
+    .replace(/\s+/g," ")
+    .trim();
+}
+function findDuplicates(titleValue,yearValue,excludeId){
+  const wanted=normalizeTitle(titleValue);
+  if(!wanted||!titles.length)return [];
+  const year=String(yearValue??"").trim();
+  return titles.filter(t=>{
+    if(excludeId!==null&&excludeId!==undefined&&t.id===excludeId)return false;
+    if(normalizeTitle(t.title)!==wanted)return false;
+    if(!year)return true;
+    return t.year===null||t.year===undefined||t.year===""||String(t.year)===year;
+  });
+}
+function duplicateText(matches,yearValue,verb){
+  const year=String(yearValue??"").trim();
+  const lines=matches.slice(0,3).map(t=>
+    "⚠️ Already in catalog: "+t.title+" ("+(t.year||"year unknown")+", "+(t.category||"")+", ID "+t.id+")."
+  );
+  if(matches.length>3)lines.push("…and "+(matches.length-3)+" more with the same title.");
+  if(!year)lines.push("Year is not entered yet — check whether this is the same title.");
+  lines.push(verb+" again will create a duplicate.");
+  return lines.join("\n");
+}
+function updateDupWarning(which){
+  const isAdd=which==="add";
+  const box=$(isAdd?"addDupWarning":"editDupWarning");
+  const titleValue=$(isAdd?"title":"editTitle").value;
+  const yearValue=$(isAdd?"year":"editYear").value;
+  const matches=findDuplicates(titleValue,yearValue,isAdd?null:editingId);
+  if(!matches.length){box.hidden=true;box.textContent="";return matches;}
+  box.textContent=duplicateText(matches,yearValue,isAdd?"Adding":"Saving");
+  box.hidden=false;
+  return matches;
+}
+["title","year"].forEach(id=>$(id).addEventListener("input",()=>updateDupWarning("add")));
+["editTitle","editYear"].forEach(id=>$(id).addEventListener("input",()=>updateDupWarning("edit")));
+/* Catalog may finish loading (or reload) after typing; refresh warnings then. */
+new MutationObserver(()=>{updateDupWarning("add");updateDupWarning("edit");})
+  .observe($("listMessage"),{childList:true,characterData:true,subtree:true});
+new MutationObserver(()=>updateDupWarning("edit"))
+  .observe($("editId"),{childList:true,characterData:true,subtree:true});
+
+/* Confirm before creating a duplicate. Capture on document so this runs
+   before the form submit handlers above; cancelling stops the submit. */
+document.addEventListener("submit",e=>{
+  const formId=e.target&&e.target.id;
+  if(formId!=="addForm"&&formId!=="editForm")return;
+  const isAdd=formId==="addForm";
+  const matches=updateDupWarning(isAdd?"add":"edit");
+  if(!matches.length)return;
+  const yearValue=$(isAdd?"year":"editYear").value;
+  const question=duplicateText(matches,yearValue,isAdd?"Adding":"Saving")+
+    "\n\n"+(isAdd?"Add anyway?":"Save anyway?");
+  if(!confirm(question)){
+    e.preventDefault();
+    e.stopPropagation();
+    msg(isAdd?"addMessage":"editMessage","Cancelled — nothing was submitted.","info");
+  }
+},true);
+
+/* ---- TMDB API key: stored only in this browser, sent only to TMDB ---- */
+function tmdbSavedKey(){
+  try{return localStorage.getItem(TMDB_KEY_STORAGE)||"";}catch{return "";}
+}
+function refreshTmdbKeyUi(note){
+  const saved=Boolean(tmdbSavedKey());
+  $("tmdbKey").placeholder=saved?
+    "Key saved in this browser — paste a new key to replace it":
+    "Paste your TMDB API key";
+  $("tmdbKeyMsg").textContent=note||(saved?
+    "✅ Key saved in this browser. It is sent only to api.themoviedb.org.":
+    "Stored only in this browser. Get a free key at themoviedb.org → Settings → API.");
+  $("tmdbKeyMsg").className="hint"+(saved&&!note?" ok":"");
+}
+$("tmdbKeySave").addEventListener("click",()=>{
+  const value=$("tmdbKey").value.trim();
+  if(!value){
+    refreshTmdbKeyUi("Paste your TMDB API key first, then press Save Key.");
+    $("tmdbKey").focus();
+    return;
+  }
+  try{localStorage.setItem(TMDB_KEY_STORAGE,value);}catch{
+    refreshTmdbKeyUi("This browser refused to store the key.");
+    return;
+  }
+  $("tmdbKey").value="";
+  refreshTmdbKeyUi();
+});
+$("tmdbKeyClear").addEventListener("click",()=>{
+  try{localStorage.removeItem(TMDB_KEY_STORAGE);}catch{}
+  $("tmdbKey").value="";
+  refreshTmdbKeyUi("Key removed from this browser. Stored only in this browser. Get a free key at themoviedb.org → Settings → API.");
+});
+refreshTmdbKeyUi();
+
+/* ---- TMDB fetch: fills EMPTY fields only; IMDb rating is never touched ---- */
+/* Each inner list is one genre slot: the first name that exists in
+   KaiFlix wins, so "Science Fiction" picks one of the two overlapping
+   KaiFlix genres, while "Action & Adventure" can select both. */
+const TMDB_GENRE_ALIASES={
+  "science fiction":[["science fiction","sci-fi"]],
+  "sci-fi":[["sci-fi","science fiction"]],
+  "action & adventure":[["action"],["adventure"]],
+  "sci-fi & fantasy":[["sci-fi","science fiction"],["fantasy"]],
+  "war & politics":[["war"],["politics"]],
+  "kids":[["family","kids"]]
+};
+async function tmdbGet(path,params,key){
+  const url=new URL("https://api.themoviedb.org/3"+path);
+  Object.entries(params).forEach(([k,v])=>{
+    if(v!==undefined&&v!==null&&v!=="")url.searchParams.set(k,v);
+  });
+  url.searchParams.set("api_key",key);
+  let response;
+  try{
+    response=await fetch(url.href);
+  }catch{
+    throw new Error("Could not reach TMDB. Check your internet connection and try again.");
+  }
+  if(response.status===401)throw new Error("TMDB rejected the API key (401). Check the key saved in the Add panel.");
+  if(response.status===404)throw new Error("TMDB could not find that title (404).");
+  if(!response.ok)throw new Error("TMDB request failed ("+response.status+"). Try again in a moment.");
+  try{return await response.json();}
+  catch{throw new Error("TMDB sent an unreadable response. Try again.");}
+}
+function tmdbResultYear(result,isMovie){
+  const date=isMovie?result.release_date:result.first_air_date;
+  return date?String(date).slice(0,4):"";
+}
+async function fetchFromTmdb(cfg){
+  const button=$(cfg.buttonId);
+  const titleValue=$(cfg.titleId).value.trim();
+  const yearValue=$(cfg.yearId).value.trim();
+  const category=$(cfg.categoryId).value;
+  const isMovie=category==="Movie";
+  const key=$("tmdbKey").value.trim()||tmdbSavedKey();
+
+  if(!titleValue){
+    msg(cfg.msgId,"Enter a title first, then fetch from TMDB.","error");
+    $(cfg.titleId).focus();
+    return;
+  }
+  if(!key){
+    msg(cfg.msgId,"Save your TMDB API key in the Add panel first. Get a free key at themoviedb.org → Settings → API.","error");
+    $("tmdbKey").scrollIntoView({behavior:"smooth",block:"center"});
+    $("tmdbKey").focus();
+    return;
+  }
+
+  button.disabled=true;
+  const oldText=button.textContent;
+  button.textContent="⏳ Fetching from TMDB...";
+  msg(cfg.msgId,"Searching TMDB for “"+titleValue+"”...","info");
+
+  try{
+    const search=await tmdbGet(isMovie?"/search/movie":"/search/tv",{
+      query:titleValue,
+      include_adult:"false",
+      ...(yearValue?(isMovie?{year:yearValue}:{first_air_date_year:yearValue}):{})
+    },key);
+    const results=Array.isArray(search.results)?search.results:[];
+    if(!results.length){
+      msg(cfg.msgId,"No TMDB results for “"+titleValue+"”"+(yearValue?" ("+yearValue+")":"")+". Check the spelling or year.","error");
+      return;
+    }
+    const wanted=normalizeTitle(titleValue);
+    const score=r=>{
+      const name=normalizeTitle(isMovie?r.title:r.name);
+      const original=normalizeTitle(isMovie?r.original_title:r.original_name);
+      let s=0;
+      if(name===wanted||original===wanted)s+=4;
+      else if(name.includes(wanted)||wanted.includes(name))s+=1;
+      if(yearValue&&tmdbResultYear(r,isMovie)===yearValue)s+=2;
+      return s;
+    };
+    const best=results.slice().sort((a,b)=>score(b)-score(a))[0];
+    const detail=await tmdbGet((isMovie?"/movie/":"/tv/")+best.id,{},key);
+
+    const matchedName=isMovie?(detail.title||best.title):(detail.name||best.name);
+    const matchedYear=tmdbResultYear(detail,isMovie)||tmdbResultYear(best,isMovie);
+    const filled=[],skipped=[];
+
+    function fillField(id,label,value,after){
+      if(!value)return;
+      const el=$(id);
+      if(el.value.trim()){skipped.push(label);return;}
+      el.value=value;
+      filled.push(label);
+      if(after)after();
+    }
+    fillField(cfg.posterId,"poster",
+      detail.poster_path?"https://image.tmdb.org/t/p/w500"+detail.poster_path:"",
+      cfg.updatePreview);
+    fillField(cfg.backdropId,"backdrop",
+      detail.backdrop_path?"https://image.tmdb.org/t/p/w1280"+detail.backdrop_path:"");
+    fillField(cfg.descriptionId,"description",
+      detail.overview?String(detail.overview).slice(0,2000):"");
+    fillField(cfg.yearId,"year",matchedYear);
+    if(filled.includes("year"))updateDupWarning(cfg.which);
+
+    /* Genres: add matches to the picker, never remove existing picks,
+       never create new genres. */
+    const picker=cfg.picker();
+    const existing=new Set(picker.getSelected());
+    const chosen=new Set(existing);
+    const selectedNames=[],unmatched=[];
+    (Array.isArray(detail.genres)?detail.genres:[]).forEach(g=>{
+      const rawName=String(g&&g.name||"").trim();
+      if(!rawName)return;
+      const groups=TMDB_GENRE_ALIASES[rawName.toLowerCase()]||[[rawName.toLowerCase()]];
+      let matchedAny=false;
+      groups.forEach(group=>{
+        let item=null;
+        for(const candidate of group){
+          item=TAX.genre.items.find(i=>i.name.toLowerCase()===candidate);
+          if(item)break;
+        }
+        if(item){
+          matchedAny=true;
+          if(!chosen.has(item.id)){chosen.add(item.id);selectedNames.push(item.name);}
+        }
+      });
+      if(!matchedAny)unmatched.push(rawName);
+    });
+    if(chosen.size!==existing.size)picker.setSelected([...chosen]);
+
+    const lines=["✅ TMDB match: "+matchedName+(matchedYear?" ("+matchedYear+")":"")];
+    lines.push(filled.length?"Filled: "+filled.join(", ")+".":"Filled: nothing — every field already had a value.");
+    if(selectedNames.length)lines.push("Genres selected: "+selectedNames.join(", ")+".");
+    if(skipped.length)lines.push("Skipped (already filled): "+skipped.join(", ")+".");
+    if(unmatched.length)lines.push("Genres not in KaiFlix (not created): "+unmatched.join(", ")+".");
+    lines.push("IMDb rating was not changed — enter it manually.");
+    msg(cfg.msgId,lines.join("\n"));
+  }catch(e){
+    msg(cfg.msgId,e.message,"error");
+  }finally{
+    button.disabled=false;
+    button.textContent=oldText;
+  }
+}
+$("addTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
+  which:"add",buttonId:"addTmdbFetch",titleId:"title",yearId:"year",
+  categoryId:"category",posterId:"poster",backdropId:"backdrop",
+  descriptionId:"description",msgId:"addMessage",
+  picker:()=>addGenres,updatePreview:updateAddPreview
+}));
+$("editTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
+  which:"edit",buttonId:"editTmdbFetch",titleId:"editTitle",yearId:"editYear",
+  categoryId:"editCategory",posterId:"editPoster",backdropId:"editBackdrop",
+  descriptionId:"editDescription",msgId:"editMessage",
+  picker:()=>editGenres,updatePreview:updateEditPreview
+}));
 
 loadTitles();
 </script>
