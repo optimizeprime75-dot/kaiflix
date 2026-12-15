@@ -1016,6 +1016,14 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
 @media(prefers-reduced-motion:reduce){
   .search-suggest,.upcoming-card,.upcoming-request{transition:none}
 }
+.upcoming-skeleton{border-radius:22px;overflow:hidden;min-height:340px;
+  background:linear-gradient(160deg,rgba(56,189,248,.14),rgba(255,255,255,.04) 55%,rgba(244,63,94,.10));
+  border:1px solid rgba(255,255,255,.10);position:relative}
+.upcoming-skeleton::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.10) 50%,transparent 70%);
+  transform:translateX(-100%);animation:upShimmer 1.4s ease-in-out infinite}
+@keyframes upShimmer{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.upcoming-skeleton::after{animation:none}}
 </style>
 </head>
 
@@ -3624,9 +3632,9 @@ async function openSeason(id) {
 }
 
 
-/* UPCOMING RELEASES (curated list in code; dates checked 2026-12-15.
-   No server TMDB key exists, so this list is maintained by editing
-   this array — past releases hide themselves automatically.) */
+/* UPCOMING RELEASES fallback (curated list; dates checked 2026-12-15).
+   The page first tries /api/upcoming (TMDB via server secret) and uses
+   this list only when TMDB is not configured or unreachable. */
 const UPCOMING_RELEASES = [
   {title:"Avengers: Doomsday", category:"Movie", date:"2026-12-18", where:"Cinemas",
    poster:"https://image.tmdb.org/t/p/w500/x7HpyoDgnQ69VG9T7X8EPpBFQ8K.jpg", hue:222},
@@ -3652,11 +3660,17 @@ function upcomingDateLabel(dateStr) {
   return new Date(dateStr + "T00:00:00").toLocaleDateString("en-GB",
     {day:"numeric", month:"short", year:"numeric"});
 }
-function renderUpcomingPage() {
+function upcomingHue(title) {
+  let h = 0;
+  for (const ch of String(title || "")) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+function renderUpcomingPage(sourceList) {
   const gridEl = document.getElementById("upcomingGrid");
   const emptyBox = document.getElementById("upcomingEmpty");
-  const list = UPCOMING_RELEASES
-    .map(item => ({...item, days: upcomingDays(item.date)}))
+  const list = (sourceList || UPCOMING_RELEASES)
+    .map(item => ({...item, hue: item.hue ?? upcomingHue(item.title),
+      days: upcomingDays(item.date)}))
     .filter(item => item.days >= 0)
     .sort((a, b) => a.days - b.days);
   gridEl.replaceChildren();
@@ -3696,12 +3710,16 @@ function renderUpcomingPage() {
     meta.className = "upcoming-meta";
     const cat = document.createElement("span");
     cat.className = "up-badge"; cat.textContent = item.category;
-    const where = document.createElement("span");
-    where.className = "up-badge where"; where.textContent = item.where;
     const date = document.createElement("span");
     date.className = "upcoming-date";
     date.textContent = upcomingDateLabel(item.date);
-    meta.append(cat, where, date);
+    meta.appendChild(cat);
+    if (item.where) {
+      const where = document.createElement("span");
+      where.className = "up-badge where"; where.textContent = item.where;
+      meta.appendChild(where);
+    }
+    meta.appendChild(date);
     const requestBtn = document.createElement("button");
     requestBtn.type = "button";
     requestBtn.className = "upcoming-request";
@@ -3714,6 +3732,57 @@ function renderUpcomingPage() {
   gridEl.appendChild(fragment);
   emptyBox.classList.toggle("hidden", list.length > 0);
   gridEl.classList.toggle("hidden", list.length === 0);
+}
+/* TMDB auto list via /api/upcoming (server holds the key). Falls back
+   to the curated UPCOMING_RELEASES list when TMDB is not configured,
+   unreachable, or returns nothing. Result cached for this page session. */
+let upcomingTmdbCache = null;
+let upcomingTmdbLoading = false;
+function renderUpcomingSkeleton() {
+  const gridEl = document.getElementById("upcomingGrid");
+  const emptyBox = document.getElementById("upcomingEmpty");
+  gridEl.replaceChildren();
+  gridEl.classList.remove("hidden");
+  emptyBox.classList.add("hidden");
+  gridEl.setAttribute("aria-busy", "true");
+  for (let i = 0; i < 6; i++) {
+    const sk = document.createElement("div");
+    sk.className = "upcoming-skeleton";
+    gridEl.appendChild(sk);
+  }
+}
+async function loadUpcomingPage() {
+  const subtitle = document.getElementById("upcomingSubtitle");
+  if (upcomingTmdbCache) {
+    renderUpcomingPage(upcomingTmdbCache.list);
+    subtitle.textContent = upcomingTmdbCache.note;
+    return;
+  }
+  if (upcomingTmdbLoading) return;
+  upcomingTmdbLoading = true;
+  renderUpcomingSkeleton();
+  let list = null;
+  try {
+    const res = await fetch(API_BASE_URL + "/api/upcoming");
+    if (res.ok) {
+      const data = await res.json();
+      if (data && Array.isArray(data.results) && data.results.length) {
+        list = data.results
+          .filter(it => it && it.title && it.date)
+          .map(it => ({title: it.title, category: it.category || "Movie",
+            date: it.date, where: it.where || "", poster: it.poster || ""}));
+        if (!list.length) list = null;
+      }
+    }
+  } catch (e) { list = null; }
+  upcomingTmdbLoading = false;
+  document.getElementById("upcomingGrid").removeAttribute("aria-busy");
+  const note = list
+    ? "Auto-updated from TMDB — movies, series and anime coming soon. Tap Request and we will try to add it on KaiFlix."
+    : "Movies, series and anime coming soon — tap Request and we will try to add it on KaiFlix.";
+  upcomingTmdbCache = {list: list || UPCOMING_RELEASES, note};
+  subtitle.textContent = note;
+  renderUpcomingPage(upcomingTmdbCache.list);
 }
 function showUpcoming() {
   routeToken++;
@@ -3731,7 +3800,7 @@ function showUpcoming() {
     if (on) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  renderUpcomingPage();
+  loadUpcomingPage();
   window.scrollTo(0, 0);
 }
 function openUpcoming(event) {
@@ -3745,7 +3814,8 @@ function openRequestPrefilled(item) {
   qType.value = item.category;
   qYear.value = String(new Date(item.date + "T00:00:00").getFullYear());
   qNote.value = "Upcoming release on " + upcomingDateLabel(item.date) +
-    " (" + item.where + "). Please add it when it releases.";
+    (item.where ? " (" + item.where + ")" : "") +
+    ". Please add it when it releases.";
   updateRequestCount();
 }
 

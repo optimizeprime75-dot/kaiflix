@@ -979,6 +979,100 @@ async function handleTitlePage(request, env, id) {
   });
 }
 
+
+/* ---------- UPCOMING RELEASES (TMDB, public, read only) ----------
+   GET /api/upcoming returns upcoming movies + TV from TMDB using the
+   TMDB_API_KEY secret (set in Cloudflare, never sent to visitors).
+   Without the secret it returns {configured:false, results:[]} so the
+   homepage falls back to its curated list. Responses with real TMDB
+   data are edge-cached for 6 hours (s-maxage=21600). */
+function upcomingJson(data, cacheSeconds) {
+  const response = json(data);
+  response.headers.set(
+    "Cache-Control",
+    cacheSeconds > 0
+      ? "public, max-age=3600, s-maxage=" + cacheSeconds
+      : "no-store"
+  );
+  return response;
+}
+
+function tmdbImage(path, size) {
+  return path ? "https://image.tmdb.org/t/p/" + size + path : "";
+}
+
+function mapTmdbUpcoming(item, kind) {
+  const date = kind === "movie" ? item.release_date : item.first_air_date;
+  const title = kind === "movie" ? item.title : item.name;
+  if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return null;
+  const isAnime =
+    Array.isArray(item.genre_ids) &&
+    item.genre_ids.includes(16) &&
+    item.original_language === "ja";
+  return {
+    title,
+    category: isAnime ? "Anime" : kind === "movie" ? "Movie" : "TV Series",
+    date,
+    where: kind === "movie" ? "Cinemas" : "",
+    poster: tmdbImage(item.poster_path, "w500"),
+    backdrop: tmdbImage(item.backdrop_path, "w1280"),
+    overview: typeof item.overview === "string" ? item.overview : "",
+    popularity: Number(item.popularity) || 0,
+  };
+}
+
+async function handleUpcoming(env) {
+  const key = env.TMDB_API_KEY;
+  if (!key) {
+    // Not configured yet: homepage uses its curated fallback list.
+    // no-store so adding the secret takes effect immediately.
+    return upcomingJson({ configured: false, results: [] }, 0);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const base = "https://api.themoviedb.org/3";
+  const common = "api_key=" + encodeURIComponent(key) + "&language=en-US";
+  const urls = [
+    base + "/movie/upcoming?" + common + "&page=1",
+    base + "/discover/tv?" + common +
+      "&sort_by=first_air_date.asc&first_air_date.gte=" + today +
+      "&include_adult=false&page=1",
+  ];
+  const kinds = ["movie", "tv"];
+  const settled = await Promise.allSettled(
+    urls.map(async (u) => {
+      const r = await fetch(u, { headers: { Accept: "application/json" } });
+      if (!r.ok) throw new Error("TMDB " + r.status);
+      const data = await r.json();
+      return Array.isArray(data.results) ? data.results : [];
+    })
+  );
+  const ok = settled.filter((s) => s.status === "fulfilled");
+  if (ok.length === 0) {
+    // TMDB unreachable: graceful empty result, frontend falls back.
+    return upcomingJson({ configured: true, error: true, results: [] }, 0);
+  }
+  const seen = new Set();
+  const results = [];
+  settled.forEach((s, i) => {
+    if (s.status !== "fulfilled") return;
+    for (const raw of s.value) {
+      const item = mapTmdbUpcoming(raw, kinds[i]);
+      if (!item || item.date < today) continue;
+      const dedupe = item.title.toLowerCase() + "|" + item.date;
+      if (seen.has(dedupe)) continue;
+      seen.add(dedupe);
+      results.push(item);
+    }
+  });
+  results.sort(
+    (a, b) => a.date.localeCompare(b.date) || b.popularity - a.popularity
+  );
+  return upcomingJson(
+    { configured: true, source: "tmdb", results: results.slice(0, 24) },
+    21600
+  );
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1082,6 +1176,15 @@ export default {
           return json({ error: "Method not allowed" }, 405);
         }
         return privateJson({ success: true });
+      }
+
+      /* ---------- UPCOMING RELEASES (public, TMDB) ---------- */
+
+      if (path === "/api/upcoming") {
+        if (request.method !== "GET") {
+          return json({ error: "Method not allowed" }, 405);
+        }
+        return handleUpcoming(env);
       }
 
       /* ---------- ANNOUNCEMENTS ---------- */
