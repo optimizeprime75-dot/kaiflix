@@ -1365,7 +1365,7 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
 <div class="report-modal announcement-modal hidden" id="announcementModal" role="dialog" aria-modal="true" aria-labelledby="announcementTitle" aria-describedby="announcementMessage">
   <div class="report-box announcement-box">
     <button type="button" class="report-close" id="announcementCloseTop" aria-label="Close announcement">✕</button>
-    <p class="announcement-kicker">KaiFlix Announcement</p>
+    <p class="announcement-kicker" id="announcementKicker">KaiFlix Announcement</p>
     <span class="announcement-badge info" id="announcementType">INFO</span>
     <h2 class="announcement-title" id="announcementTitle"></h2>
     <p class="announcement-message" id="announcementMessage"></p>
@@ -2891,7 +2891,7 @@ const announcementMessage = document.getElementById("announcementMessage");
 const announcementMeta = document.getElementById("announcementMeta");
 const announcementClose = document.getElementById("announcementClose");
 const announcementCloseTop = document.getElementById("announcementCloseTop");
-const ANNOUNCEMENT_DISMISSED_KEY = "kaiflixDismissedAnnouncements";
+const announcementKicker = document.getElementById("announcementKicker");
 const ANNOUNCEMENT_TYPE_LABELS = {
   urgent: "URGENT",
   important: "IMPORTANT",
@@ -2899,43 +2899,10 @@ const ANNOUNCEMENT_TYPE_LABELS = {
 };
 let activeAnnouncement = null;
 let announcementPreviouslyFocused = null;
-
-function readDismissedAnnouncements() {
-  try {
-    const parsed = JSON.parse(
-      window.localStorage.getItem(ANNOUNCEMENT_DISMISSED_KEY) || "{}"
-    );
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed
-      : {};
-  } catch (error) {
-    return {};
-  }
-}
-
-function rememberDismissedAnnouncement(announcement) {
-  if (!announcement) return;
-
-  try {
-    const dismissed = readDismissedAnnouncements();
-    dismissed[String(announcement.id)] = Number(announcement.version) || 1;
-
-    const entries = Object.entries(dismissed).slice(-100);
-    window.localStorage.setItem(
-      ANNOUNCEMENT_DISMISSED_KEY,
-      JSON.stringify(Object.fromEntries(entries))
-    );
-  } catch (error) {
-    // Local Storage may be unavailable. The announcement simply remains
-    // eligible on a later visit; the website must keep working either way.
-  }
-}
-
-function isAnnouncementDismissed(announcement) {
-  const dismissed = readDismissedAnnouncements();
-  return Number(dismissed[String(announcement.id)]) ===
-    (Number(announcement.version) || 1);
-}
+// In-memory only, for this page view. Nothing about dismissal is stored,
+// so a refresh or reopening the page shows the announcement(s) again.
+let announcementQueue = [];
+let announcementQueueIndex = 0;
 
 function formatAnnouncementDate(value) {
   if (!value) return "";
@@ -2953,7 +2920,13 @@ function showAnnouncement(announcement) {
   ) ? announcement.type : "info";
 
   activeAnnouncement = announcement;
-  announcementPreviouslyFocused = document.activeElement;
+  if (announcementQueueIndex === 0) {
+    announcementPreviouslyFocused = document.activeElement;
+  }
+  announcementKicker.textContent = announcementQueue.length > 1
+    ? "KaiFlix Announcement • " + (announcementQueueIndex + 1) +
+      " of " + announcementQueue.length
+    : "KaiFlix Announcement";
 
   // Announcement content is always rendered as text, never as HTML.
   announcementType.className = "announcement-badge " + type;
@@ -2974,7 +2947,15 @@ function showAnnouncement(announcement) {
 function closeAnnouncement() {
   if (!activeAnnouncement) return;
 
-  rememberDismissedAnnouncement(activeAnnouncement);
+  // Dismissal lives only in memory for this page view. The next
+  // announcement in order (if any) is shown; after the last one the
+  // modal stays closed until the next full page load / refresh.
+  announcementQueueIndex += 1;
+  if (announcementQueueIndex < announcementQueue.length) {
+    showAnnouncement(announcementQueue[announcementQueueIndex]);
+    return;
+  }
+
   activeAnnouncement = null;
   announcementModal.classList.add("hidden");
 
@@ -3001,12 +2982,18 @@ function waitForAnnouncementSlot(announcement) {
     return;
   }
 
-  // Only one announcement is shown during a page load. Another eligible
-  // announcement can appear on a later visit after this one is dismissed.
   showAnnouncement(announcement);
 }
 
 async function loadAnnouncement() {
+  // One-time cleanup of the old persistent "seen" flag so returning
+  // visitors are not stuck with announcements hidden forever.
+  try {
+    window.localStorage.removeItem("kaiflixDismissedAnnouncements");
+  } catch (error) {
+    // Storage may be unavailable; announcements still show every load.
+  }
+
   try {
     const data = await api("/api/announcements/active");
     const announcements = getRows(data, "announcements").filter(item =>
@@ -3017,9 +3004,14 @@ async function loadAnnouncement() {
       typeof item.message === "string" &&
       item.message.trim()
     );
-    const next = announcements.find(item => !isAnnouncementDismissed(item));
+    // Every full page load shows the active announcement(s), in the
+    // order the API returns them. Dismissing is in-memory only.
+    announcementQueue = announcements;
+    announcementQueueIndex = 0;
 
-    if (next) waitForAnnouncementSlot(next);
+    if (announcementQueue.length) {
+      waitForAnnouncementSlot(announcementQueue[0]);
+    }
   } catch (error) {
     // Announcements must never break the catalog if the API is unavailable.
     console.warn("KaiFlix announcement could not be loaded.", error);
