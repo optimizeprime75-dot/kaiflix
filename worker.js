@@ -1176,6 +1176,101 @@ async function handleUpcoming(env) {
   );
 }
 
+
+/* ---------- ADMIN TMDB PROXY (server key, admin only) ----------
+   The admin panel's Fetch from TMDB and Metadata Backfill call these
+   endpoints with the admin password header. The TMDB_API_KEY secret
+   stays on the server and is never sent to the browser, so no key
+   has to be pasted or stored in any browser any more.
+   GET /api/admin/tmdb/search?category=Movie|TV Series|Anime&title=&year=
+   GET /api/admin/tmdb/detail?type=movie|tv&id=123               */
+async function handleAdminTmdb(request, env, url, path) {
+  if (request.method !== "GET") {
+    return privateJson({ error: "Method not allowed" }, 405);
+  }
+  const key = env.TMDB_API_KEY;
+  if (!key) {
+    return privateJson({
+      configured: false,
+      error: "TMDB is not configured on the server. Add the TMDB_API_KEY secret in Cloudflare, then try again.",
+    }, 503);
+  }
+  let tmdbPath;
+  const params = new URLSearchParams({
+    api_key: key,
+    language: "en-US",
+    include_adult: "false",
+  });
+  if (path === "/api/admin/tmdb/search") {
+    const category = (url.searchParams.get("category") || "").trim();
+    const title = (url.searchParams.get("title") || "").trim();
+    const yearRaw = (url.searchParams.get("year") || "").trim();
+    if (!["Movie", "TV Series", "Anime"].includes(category)) {
+      return privateJson({ error: "Invalid category" }, 400);
+    }
+    if (!title || title.length > 200) {
+      return privateJson({ error: "Title is required and must be at most 200 characters" }, 400);
+    }
+    let year = null;
+    if (yearRaw) {
+      year = Number(yearRaw);
+      if (!Number.isInteger(year) || year < 1888 || year > 2200) {
+        return privateJson({ error: "Invalid release year" }, 400);
+      }
+    }
+    const isMovie = category === "Movie";
+    tmdbPath = isMovie ? "/search/movie" : "/search/tv";
+    params.set("query", title);
+    if (year) params.set(isMovie ? "year" : "first_air_date_year", String(year));
+  } else if (path === "/api/admin/tmdb/detail") {
+    const type = (url.searchParams.get("type") || "").trim();
+    const idRaw = (url.searchParams.get("id") || "").trim();
+    if (!["movie", "tv"].includes(type)) {
+      return privateJson({ error: "Invalid type" }, 400);
+    }
+    if (!/^\d+$/.test(idRaw) || Number(idRaw) <= 0) {
+      return privateJson({ error: "Invalid TMDB id" }, 400);
+    }
+    tmdbPath = "/" + type + "/" + Number(idRaw);
+    params.set("append_to_response", "credits,videos");
+  } else {
+    return privateJson({ error: "Not found" }, 404);
+  }
+  let response;
+  try {
+    response = await fetch("https://api.themoviedb.org/3" + tmdbPath + "?" + params.toString(), {
+      headers: { Accept: "application/json" },
+    });
+  } catch {
+    return privateJson({ configured: true, error: "Could not reach TMDB. Try again in a moment." }, 502);
+  }
+  if (response.status === 429) {
+    return privateJson({ configured: true, error: "TMDB rate limit hit. Wait a moment and try again." }, 429);
+  }
+  if (response.status === 404) {
+    return privateJson({ configured: true, error: "TMDB could not find that title (404)." }, 404);
+  }
+  if (!response.ok) {
+    return privateJson({
+      configured: true,
+      error: response.status === 401
+        ? "TMDB rejected the server API key (401). Check the TMDB_API_KEY secret in Cloudflare."
+        : "TMDB request failed (" + response.status + "). Try again in a moment.",
+    }, 502);
+  }
+  let data;
+  try { data = await response.json(); }
+  catch {
+    return privateJson({ configured: true, error: "TMDB sent an unreadable response. Try again." }, 502);
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return privateJson({ configured: true, error: "TMDB sent an unreadable response. Try again." }, 502);
+  }
+  /* Sanitized passthrough: TMDB JSON only, never the key. */
+  delete data.api_key;
+  return privateJson(data);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1254,6 +1349,10 @@ export default {
       // the panel gate calls this to verify the entered password.
       const isAdminVerifyRoute = path === "/api/admin/verify";
 
+      // Admin TMDB proxy. Protected for every method: it spends the
+      // server TMDB key, so the admin password is always required.
+      const isAdminTmdbRoute = path.startsWith("/api/admin/tmdb/");
+
       // Announcement admin routes are protected for every method, including
       // GET. The only public announcement route is the active list below.
       const isAdminAnnouncementRoute =
@@ -1265,7 +1364,7 @@ export default {
       if (
         !isPublicReportSubmit &&
         !isPublicRequestSubmit &&
-        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute)
+        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
@@ -1285,6 +1384,12 @@ export default {
           return json({ error: "Method not allowed" }, 405);
         }
         return privateJson({ success: true });
+      }
+
+      /* ---------- ADMIN TMDB PROXY (admin only) ---------- */
+
+      if (isAdminTmdbRoute) {
+        return handleAdminTmdb(request, env, url, path);
       }
 
       /* ---------- UPCOMING RELEASES (public, TMDB) ---------- */

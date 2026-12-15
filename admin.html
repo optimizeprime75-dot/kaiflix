@@ -104,8 +104,6 @@ button.full{width:100%;margin-top:16px}
 .dup-warning{margin-top:8px;padding:10px 12px;border:1px solid rgba(251,191,36,.45);border-radius:12px;background:rgba(251,191,36,.08);color:#fde68a;font-size:13px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line}
 .tmdb-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .tmdb-row button{flex:0 1 auto}
-.tmdb-key-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;margin-top:4px}
-.tmdb-key-row label{margin-top:0}
 /* ===== METADATA BACKFILL ===== */
 .backfill-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .backfill-actions button{flex:1;min-width:140px}
@@ -115,7 +113,6 @@ button.full{width:100%;margin-top:16px}
 .backfill-log li{padding:8px 10px;border-top:1px solid var(--line);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .backfill-log li:first-child{border-top:0}
 .hint a{color:var(--gold-light);font-weight:700}
-@media(max-width:520px){.tmdb-key-row{grid-template-columns:1fr 1fr}.tmdb-key-row>div{grid-column:1/-1}}
 .error{color:#f87171!important}
 .ok{color:#4ade80!important}
 hr{border:0;border-top:1px solid var(--line);margin:20px 0}
@@ -489,15 +486,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <span class="hint">Fills empty poster, backdrop, description, year, genres, director, runtime, language, trailer and cast from TMDB. IMDb rating is never changed.</span>
 </div>
 
-<div class="tmdb-key-row">
-<div>
-<label for="tmdbKey">TMDB API Key</label>
-<input id="tmdbKey" type="password" autocomplete="off" placeholder="Paste your TMDB API key">
-</div>
-<button id="tmdbKeySave" type="button" class="secondary">Save Key</button>
-<button id="tmdbKeyClear" type="button" class="secondary">Clear</button>
-</div>
-<p class="hint" id="tmdbKeyMsg">Stored only in this browser. Get a free key at themoviedb.org → Settings → API.</p>
+<p class="hint ok" id="tmdbServerNote">✅ TMDB connected via server — no API key needed in this browser.</p>
 
 <div class="form-group-title">Artwork &amp; Links</div>
 <label for="poster">Poster Image URL</label>
@@ -609,7 +598,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 
 <div class="tmdb-row">
 <button id="editTmdbFetch" type="button" class="secondary">✨ Fetch from TMDB</button>
-<span class="hint">Fills empty fields only, using the TMDB API key saved in the Add panel. IMDb rating is never changed.</span>
+<span class="hint">Fills empty fields only, via the TMDB connection on the KaiFlix server. IMDb rating is never changed.</span>
 </div>
 
 <div class="form-group-title">Artwork &amp; Links</div>
@@ -783,7 +772,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <section class="panel" id="backfillPanel" data-view="backfill">
 <h2>🧩 Metadata Backfill</h2>
 <p class="hint">Fills the empty director, runtime, language, trailer and cast of titles already in the catalog, using TMDB. Fields that already have a value are never overwritten, and the IMDb rating is never changed. Watch/download links, posters, descriptions, genres and collections stay exactly as they are.</p>
-<p class="hint" id="backfillKeyNote">This uses the TMDB API key saved in the Add panel. If you have not saved one yet, add it there first: <a href="#addPanel">➕ Add Title panel</a> (free key at themoviedb.org → Settings → API).</p>
+<p class="hint ok" id="backfillKeyNote">✅ TMDB connected via server — no API key needed in this browser.</p>
 <div class="backfill-actions">
 <button id="backfillScan" type="button" class="secondary">🔎 Scan Catalog</button>
 <button id="backfillStart" type="button" disabled>▶ Start Backfill</button>
@@ -914,7 +903,12 @@ function api(path,options={}){
   return fetch(API+path,{...options,headers}).then(async r=>{
     let data;
     try{data=await r.json();}catch{throw new Error("Invalid server response.");}
-    if(!r.ok)throw new Error(data.error||"Request failed: "+r.status);
+    if(!r.ok){
+      const err=new Error(data.error||"Request failed: "+r.status);
+      err.status=r.status;
+      if(data.configured!==undefined)err.configured=data.configured;
+      throw err;
+    }
     return data;
   });
 }
@@ -963,7 +957,6 @@ function lockPanel(message){
   adminUnlocked=false;
   panelDataLoaded=false;
   $("password").value="";
-  $("tmdbKey").value="";
   titles=[];
   ["titleList","reportList","requestList","announcementList","recentList","backfillLog"]
     .forEach(id=>{const el=$(id);if(el)el.replaceChildren();});
@@ -2494,8 +2487,7 @@ const editGenres=makePicker("editGenrePicker",TAX.genre);
 const editCats=makePicker("editCategoryPicker",TAX.category);
 /* Taxonomy + catalog load after login (see unlockPanel). */
 
-/* ===== Phase 2: duplicate warning + TMDB auto-fill (front-end only) ===== */
-const TMDB_KEY_STORAGE="kaiflixTmdbApiKey";
+/* ===== Duplicate warning + TMDB auto-fill (via server proxy) ===== */
 
 function normalizeTitle(value){
   return String(value??"").toLowerCase()
@@ -2561,48 +2553,19 @@ document.addEventListener("submit",e=>{
   }
 },true);
 
-/* ---- TMDB API key: stored only in this browser, sent only to TMDB ---- */
-function tmdbSavedKey(){
-  try{return localStorage.getItem(TMDB_KEY_STORAGE)||"";}catch{return "";}
+/* ---- TMDB runs through the KaiFlix server ----
+   The TMDB key lives only as a Cloudflare secret; this panel sends
+   the admin password to /api/admin/tmdb/* and never sees the key.
+   Any key saved by the old version in this browser is removed. */
+try{localStorage.removeItem("kaiflixTmdbApiKey");}catch{}
+function setTmdbServerNote(ok,text){
+  ["tmdbServerNote","backfillKeyNote"].forEach(id=>{
+    const el=$(id);
+    if(!el)return;
+    el.textContent=text||"✅ TMDB connected via server — no API key needed in this browser.";
+    el.className="hint"+(ok===false?" error":" ok");
+  });
 }
-function refreshTmdbKeyUi(note){
-  const saved=Boolean(tmdbSavedKey());
-  $("tmdbKey").placeholder=saved?
-    "Key saved in this browser — paste a new key to replace it":
-    "Paste your TMDB API key";
-  $("tmdbKeyMsg").textContent=note||(saved?
-    "✅ Key saved in this browser. It is sent only to api.themoviedb.org.":
-    "Stored only in this browser. Get a free key at themoviedb.org → Settings → API.");
-  $("tmdbKeyMsg").className="hint"+(saved&&!note?" ok":"");
-}
-$("tmdbKeySave").addEventListener("click",()=>{
-  if(!adminUnlocked){
-    refreshTmdbKeyUi("Log in as admin first, then save the TMDB API key.");
-    return;
-  }
-  const value=$("tmdbKey").value.trim();
-  if(!value){
-    refreshTmdbKeyUi("Paste your TMDB API key first, then press Save Key.");
-    $("tmdbKey").focus();
-    return;
-  }
-  try{localStorage.setItem(TMDB_KEY_STORAGE,value);}catch{
-    refreshTmdbKeyUi("This browser refused to store the key.");
-    return;
-  }
-  $("tmdbKey").value="";
-  refreshTmdbKeyUi();
-});
-$("tmdbKeyClear").addEventListener("click",()=>{
-  if(!adminUnlocked){
-    refreshTmdbKeyUi("Log in as admin first, then clear the TMDB API key.");
-    return;
-  }
-  try{localStorage.removeItem(TMDB_KEY_STORAGE);}catch{}
-  $("tmdbKey").value="";
-  refreshTmdbKeyUi("Key removed from this browser. Stored only in this browser. Get a free key at themoviedb.org → Settings → API.");
-});
-refreshTmdbKeyUi();
 
 /* ---- TMDB fetch: fills EMPTY fields only; IMDb rating is never touched ---- */
 /* Each inner list is one genre slot: the first name that exists in
@@ -2616,27 +2579,34 @@ const TMDB_GENRE_ALIASES={
   "war & politics":[["war"],["politics"]],
   "kids":[["family","kids"]]
 };
-async function tmdbGet(path,params,key){
-  const url=new URL("https://api.themoviedb.org/3"+path);
-  Object.entries(params).forEach(([k,v])=>{
-    if(v!==undefined&&v!==null&&v!=="")url.searchParams.set(k,v);
-  });
-  url.searchParams.set("api_key",key);
+async function tmdbProxy(path){
+  const entered=$("password").value;
+  if(!adminUnlocked||!entered){
+    throw new Error("Log in as admin first, then fetch from TMDB.");
+  }
   let response;
   try{
-    response=await fetch(url.href);
+    response=await fetch(API+path,{headers:{"X-Admin-Password":entered}});
   }catch{
-    throw new Error("Could not reach TMDB. Check your internet connection and try again.");
+    throw new Error("Could not reach the KaiFlix server. Check your internet connection and try again.");
   }
-  if(response.status===401)throw new Error("TMDB rejected the API key (401). Check the key saved in the Add panel.");
-  if(response.status===404)throw new Error("TMDB could not find that title (404).");
+  let data;
+  try{data=await response.json();}
+  catch{throw new Error("Server sent an unreadable response. Try again.");}
   if(!response.ok){
-    const err=new Error("TMDB request failed ("+response.status+"). Try again in a moment.");
+    if(response.status===503&&data.configured===false){
+      setTmdbServerNote(false,"⚠️ TMDB is not configured on the server yet. Add the TMDB_API_KEY secret in Cloudflare, then try again.");
+    }
+    if(response.status===401){
+      throw new Error("Admin password was rejected by the server. Log in again and retry.");
+    }
+    const err=new Error(data.error||("TMDB request failed ("+response.status+"). Try again in a moment."));
     err.status=response.status;
+    if(data.configured!==undefined)err.configured=data.configured;
     throw err;
   }
-  try{return await response.json();}
-  catch{throw new Error("TMDB sent an unreadable response. Try again.");}
+  setTmdbServerNote(true);
+  return data;
 }
 function tmdbResultYear(result,isMovie){
   const date=isMovie?result.release_date:result.first_air_date;
@@ -2644,13 +2614,11 @@ function tmdbResultYear(result,isMovie){
 }
 /* Shared TMDB lookup used by both the single-title Fetch button and the
    bulk Metadata Backfill, so both match titles exactly the same way. */
-async function tmdbSearchBest(titleValue,yearValue,category,key){
+async function tmdbSearchBest(titleValue,yearValue,category){
   const isMovie=category==="Movie";
-  const search=await tmdbGet(isMovie?"/search/movie":"/search/tv",{
-    query:titleValue,
-    include_adult:"false",
-    ...(yearValue?(isMovie?{year:yearValue}:{first_air_date_year:yearValue}):{})
-  },key);
+  const q=new URLSearchParams({category,title:titleValue});
+  if(yearValue)q.set("year",yearValue);
+  const search=await tmdbProxy("/admin/tmdb/search?"+q.toString());
   const results=Array.isArray(search.results)?search.results:[];
   if(!results.length)return null;
   const wanted=normalizeTitle(titleValue);
@@ -2664,7 +2632,8 @@ async function tmdbSearchBest(titleValue,yearValue,category,key){
     return s;
   };
   const best=results.slice().sort((x,y)=>score(y)-score(x))[0];
-  const detail=await tmdbGet((isMovie?"/movie/":"/tv/")+best.id,{append_to_response:"credits,videos"},key);
+  const detail=await tmdbProxy(
+    "/admin/tmdb/detail?type="+(isMovie?"movie":"tv")+"&id="+encodeURIComponent(best.id));
   return {best,detail};
 }
 /* The five phase-3B metadata fields, extracted from a TMDB detail record.
@@ -2714,27 +2683,19 @@ async function fetchFromTmdb(cfg){
   const yearValue=$(cfg.yearId).value.trim();
   const category=$(cfg.categoryId).value;
   const isMovie=category==="Movie";
-  const key=$("tmdbKey").value.trim()||tmdbSavedKey();
 
   if(!titleValue){
     msg(cfg.msgId,"Enter a title first, then fetch from TMDB.","error");
     $(cfg.titleId).focus();
     return;
   }
-  if(!key){
-    msg(cfg.msgId,"Save your TMDB API key in the Add panel first. Get a free key at themoviedb.org → Settings → API.","error");
-    $("tmdbKey").scrollIntoView({behavior:"smooth",block:"center"});
-    $("tmdbKey").focus();
-    return;
-  }
-
   button.disabled=true;
   const oldText=button.textContent;
   button.textContent="⏳ Fetching from TMDB...";
   msg(cfg.msgId,"Searching TMDB for “"+titleValue+"”...","info");
 
   try{
-    const found=await tmdbSearchBest(titleValue,yearValue,category,key);
+    const found=await tmdbSearchBest(titleValue,yearValue,category);
     if(!found){
       msg(cfg.msgId,"No TMDB results for “"+titleValue+"”"+(yearValue?" ("+yearValue+")":"")+". Check the spelling or year.","error");
       return;
@@ -2839,7 +2800,7 @@ $("editTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
    - The core fields the Worker always rewrites (title, category, quality,
      year, IMDb rating, poster, watch/download links) are sent back exactly
      as read from GET /titles/:id, byte for byte.
-   - Uses ANAS's own TMDB API key from this browser, same as Fetch. */
+   - Uses the server TMDB connection (admin password), same as Fetch. */
 const BACKFILL_FIELDS=["director","runtime_minutes","language","trailer_url","cast"];
 let backfillMissing=null;   /* titles from the last scan that need metadata */
 let backfillRunning=false;
@@ -2921,11 +2882,6 @@ $("backfillStart").addEventListener("click",async()=>{
     msg("backfillMessage","Log in as admin first, then start the backfill.","error");
     return;
   }
-  const key=$("tmdbKey").value.trim()||tmdbSavedKey();
-  if(!key){
-    msg("backfillMessage","Save your TMDB API key in the Add panel first, then come back and press Start Backfill. Get a free key at themoviedb.org → Settings → API.","error");
-    return;
-  }
   if(!backfillMissing||!backfillMissing.length){
     msg("backfillMessage","Press Scan Catalog first.","error");
     return;
@@ -2959,8 +2915,7 @@ $("backfillStart").addEventListener("click",async()=>{
         const found=await tmdbSearchBest(
           full.title,
           full.year?String(full.year):"",
-          full.category,
-          key
+          full.category
         );
         if(!found){
           counts.notFound++;
