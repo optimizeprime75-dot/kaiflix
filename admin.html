@@ -106,6 +106,15 @@ button.full{width:100%;margin-top:16px}
 .tmdb-row button{flex:0 1 auto}
 .tmdb-key-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;margin-top:4px}
 .tmdb-key-row label{margin-top:0}
+/* ===== METADATA BACKFILL ===== */
+.backfill-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.backfill-actions button{flex:1;min-width:140px}
+.backfill-progress{height:14px;margin-top:16px;border:1px solid var(--line);border-radius:999px;background:rgba(5,8,15,.6);overflow:hidden}
+.backfill-progress>div{height:100%;width:0;border-radius:999px;background:linear-gradient(110deg,var(--gold-dark),var(--gold-light));transition:width .3s ease}
+.backfill-log{margin:12px 0 0;padding:0;list-style:none;max-height:300px;overflow:auto}
+.backfill-log li{padding:8px 10px;border-top:1px solid var(--line);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.backfill-log li:first-child{border-top:0}
+.hint a{color:var(--gold-light);font-weight:700}
 @media(max-width:520px){.tmdb-key-row{grid-template-columns:1fr 1fr}.tmdb-key-row>div{grid-column:1/-1}}
 .error{color:#f87171!important}
 .ok{color:#4ade80!important}
@@ -249,6 +258,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#reportsPanel">🚩 Reports</a>
 <a href="#requestsPanel">✦ Requests</a>
+<a href="#backfillPanel">🧩 Metadata Backfill</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 <button id="logoutBtn" type="button" class="secondary side-logout">🚪 Logout</button>
 </nav>
@@ -265,6 +275,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#reportsPanel">🚩 Reports</a>
 <a href="#requestsPanel">✦ Requests</a>
+<a href="#backfillPanel">🧩 Backfill</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 </nav>
 <button id="logoutBtnTop" type="button" class="secondary top-logout">🚪 Logout</button>
@@ -299,6 +310,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a class="btn-link" href="#categoriesPanel">🗂️ Categories</a>
 <a class="btn-link" href="#reportsPanel">🚩 Reports</a>
 <a class="btn-link" href="#requestsPanel">✦ Requests</a>
+<a class="btn-link" href="#backfillPanel">🧩 Metadata Backfill</a>
 <a class="btn-link" href="#announcementsPanel">📣 Announcements</a>
 </div>
 </div>
@@ -620,6 +632,21 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <div id="requestList"></div>
 </section>
 
+<section class="panel" id="backfillPanel" data-view="backfill">
+<h2>🧩 Metadata Backfill</h2>
+<p class="hint">Fills the empty director, runtime, language, trailer and cast of titles already in the catalog, using TMDB. Fields that already have a value are never overwritten, and the IMDb rating is never changed. Watch/download links, posters, descriptions, genres and collections stay exactly as they are.</p>
+<p class="hint" id="backfillKeyNote">This uses the TMDB API key saved in the Add panel. If you have not saved one yet, add it there first: <a href="#addPanel">➕ Add Title panel</a> (free key at themoviedb.org → Settings → API).</p>
+<div class="backfill-actions">
+<button id="backfillScan" type="button" class="secondary">🔎 Scan Catalog</button>
+<button id="backfillStart" type="button" disabled>▶ Start Backfill</button>
+<button id="backfillStop" type="button" class="danger" disabled>⏹ Stop</button>
+</div>
+<div class="backfill-progress" role="progressbar" aria-label="Backfill progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="backfillProgressBar"><div id="backfillProgressFill"></div></div>
+<div id="backfillMessage" class="message hint" role="status" aria-live="polite">Press Scan Catalog to see how many titles are missing metadata.</div>
+<div id="backfillCounts" class="message" role="status"></div>
+<ul id="backfillLog" class="backfill-log"></ul>
+</section>
+
 <section class="panel" id="announcementsPanel" data-view="announcements">
 <h2>📣 Announcement Management</h2>
 <p class="hint">Publish important information for KaiFlix visitors. Announcement data can only be loaded or changed after admin login. The server checks the password for every announcement request.</p>
@@ -782,7 +809,7 @@ function lockPanel(message){
   $("password").value="";
   $("tmdbKey").value="";
   titles=[];
-  ["titleList","reportList","requestList","announcementList","recentList"]
+  ["titleList","reportList","requestList","announcementList","recentList","backfillLog"]
     .forEach(id=>{const el=$(id);if(el)el.replaceChildren();});
   setLockedUi(true);
   msg("loginMessage",message||"","info");
@@ -2447,13 +2474,79 @@ async function tmdbGet(path,params,key){
   }
   if(response.status===401)throw new Error("TMDB rejected the API key (401). Check the key saved in the Add panel.");
   if(response.status===404)throw new Error("TMDB could not find that title (404).");
-  if(!response.ok)throw new Error("TMDB request failed ("+response.status+"). Try again in a moment.");
+  if(!response.ok){
+    const err=new Error("TMDB request failed ("+response.status+"). Try again in a moment.");
+    err.status=response.status;
+    throw err;
+  }
   try{return await response.json();}
   catch{throw new Error("TMDB sent an unreadable response. Try again.");}
 }
 function tmdbResultYear(result,isMovie){
   const date=isMovie?result.release_date:result.first_air_date;
   return date?String(date).slice(0,4):"";
+}
+/* Shared TMDB lookup used by both the single-title Fetch button and the
+   bulk Metadata Backfill, so both match titles exactly the same way. */
+async function tmdbSearchBest(titleValue,yearValue,category,key){
+  const isMovie=category==="Movie";
+  const search=await tmdbGet(isMovie?"/search/movie":"/search/tv",{
+    query:titleValue,
+    include_adult:"false",
+    ...(yearValue?(isMovie?{year:yearValue}:{first_air_date_year:yearValue}):{})
+  },key);
+  const results=Array.isArray(search.results)?search.results:[];
+  if(!results.length)return null;
+  const wanted=normalizeTitle(titleValue);
+  const score=r=>{
+    const name=normalizeTitle(isMovie?r.title:r.name);
+    const original=normalizeTitle(isMovie?r.original_title:r.original_name);
+    let s=0;
+    if(name===wanted||original===wanted)s+=4;
+    else if(name.includes(wanted)||wanted.includes(name))s+=1;
+    if(yearValue&&tmdbResultYear(r,isMovie)===yearValue)s+=2;
+    return s;
+  };
+  const best=results.slice().sort((x,y)=>score(y)-score(x))[0];
+  const detail=await tmdbGet((isMovie?"/movie/":"/tv/")+best.id,{append_to_response:"credits,videos"},key);
+  return {best,detail};
+}
+/* The five phase-3B metadata fields, extracted from a TMDB detail record.
+   Missing values come back as "" / null, never invented. */
+function tmdbMetadata(detail,isMovie){
+  let directorName="";
+  if(isMovie){
+    const crew=detail.credits&&Array.isArray(detail.credits.crew)?detail.credits.crew:[];
+    directorName=crew.filter(c=>c&&c.job==="Director"&&c.name)
+      .map(c=>c.name).join(", ");
+  }else{
+    const creators=Array.isArray(detail.created_by)?detail.created_by:[];
+    directorName=creators.filter(c=>c&&c.name).map(c=>c.name).join(", ");
+  }
+  const runtimeValue=isMovie
+    ? detail.runtime
+    : (Array.isArray(detail.episode_run_time)?detail.episode_run_time[0]:null);
+  const spoken=Array.isArray(detail.spoken_languages)?detail.spoken_languages:[];
+  const languageName=(spoken[0]&&(spoken[0].english_name||spoken[0].name))||"";
+  /* Trailer: official YouTube Trailer first, then any YouTube
+     trailer, then teaser. Cast: top 5 billed names. */
+  const videos=detail.videos&&Array.isArray(detail.videos.results)
+    ? detail.videos.results.filter(v=>v&&v.site==="YouTube"&&v.key) : [];
+  const trailerPick=
+    videos.find(v=>v.type==="Trailer"&&v.official) ||
+    videos.find(v=>v.type==="Trailer") ||
+    videos.find(v=>v.type==="Teaser"&&v.official) ||
+    videos.find(v=>v.type==="Teaser");
+  const castNames=detail.credits&&Array.isArray(detail.credits.cast)
+    ? detail.credits.cast.filter(c=>c&&c.name).slice(0,5).map(c=>c.name) : [];
+  return {
+    director:directorName?directorName.slice(0,200):"",
+    runtime_minutes:Number.isInteger(runtimeValue)&&runtimeValue>=1&&runtimeValue<=1000
+      ? runtimeValue : null,
+    language:languageName?String(languageName).slice(0,60):"",
+    trailer_url:trailerPick?"https://www.youtube.com/watch?v="+trailerPick.key:"",
+    cast:castNames.length?castNames.join(", ").slice(0,500):""
+  };
 }
 async function fetchFromTmdb(cfg){
   if(!adminUnlocked){
@@ -2485,28 +2578,12 @@ async function fetchFromTmdb(cfg){
   msg(cfg.msgId,"Searching TMDB for “"+titleValue+"”...","info");
 
   try{
-    const search=await tmdbGet(isMovie?"/search/movie":"/search/tv",{
-      query:titleValue,
-      include_adult:"false",
-      ...(yearValue?(isMovie?{year:yearValue}:{first_air_date_year:yearValue}):{})
-    },key);
-    const results=Array.isArray(search.results)?search.results:[];
-    if(!results.length){
+    const found=await tmdbSearchBest(titleValue,yearValue,category,key);
+    if(!found){
       msg(cfg.msgId,"No TMDB results for “"+titleValue+"”"+(yearValue?" ("+yearValue+")":"")+". Check the spelling or year.","error");
       return;
     }
-    const wanted=normalizeTitle(titleValue);
-    const score=r=>{
-      const name=normalizeTitle(isMovie?r.title:r.name);
-      const original=normalizeTitle(isMovie?r.original_title:r.original_name);
-      let s=0;
-      if(name===wanted||original===wanted)s+=4;
-      else if(name.includes(wanted)||wanted.includes(name))s+=1;
-      if(yearValue&&tmdbResultYear(r,isMovie)===yearValue)s+=2;
-      return s;
-    };
-    const best=results.slice().sort((a,b)=>score(b)-score(a))[0];
-    const detail=await tmdbGet((isMovie?"/movie/":"/tv/")+best.id,{append_to_response:"credits,videos"},key);
+    const {best,detail}=found;
 
     const matchedName=isMovie?(detail.title||best.title):(detail.name||best.name);
     const matchedYear=tmdbResultYear(detail,isMovie)||tmdbResultYear(best,isMovie);
@@ -2532,46 +2609,13 @@ async function fetchFromTmdb(cfg){
 
     /* Director / creator, runtime, language, trailer, cast (phase 3B).
        Empty-only, like every other field. */
-    let directorName="";
-    if(isMovie){
-      const crew=detail.credits&&Array.isArray(detail.credits.crew)?detail.credits.crew:[];
-      directorName=crew.filter(c=>c&&c.job==="Director"&&c.name)
-        .map(c=>c.name).join(", ");
-    }else{
-      const creators=Array.isArray(detail.created_by)?detail.created_by:[];
-      directorName=creators.filter(c=>c&&c.name).map(c=>c.name).join(", ");
-    }
-    fillField(cfg.directorId,isMovie?"director":"creator",
-      directorName?directorName.slice(0,200):"");
-
-    const runtimeValue=isMovie
-      ? detail.runtime
-      : (Array.isArray(detail.episode_run_time)?detail.episode_run_time[0]:null);
+    const meta=tmdbMetadata(detail,isMovie);
+    fillField(cfg.directorId,isMovie?"director":"creator",meta.director);
     fillField(cfg.runtimeId,"runtime",
-      Number.isInteger(runtimeValue)&&runtimeValue>=1&&runtimeValue<=1000
-        ? String(runtimeValue) : "");
-
-    const spoken=Array.isArray(detail.spoken_languages)?detail.spoken_languages:[];
-    const languageName=(spoken[0]&&(spoken[0].english_name||spoken[0].name))||"";
-    fillField(cfg.languageId,"language",
-      languageName?String(languageName).slice(0,60):"");
-
-    /* Trailer: official YouTube Trailer first, then any YouTube
-       trailer, then teaser. Cast: top 5 billed names. */
-    const videos=detail.videos&&Array.isArray(detail.videos.results)
-      ? detail.videos.results.filter(v=>v&&v.site==="YouTube"&&v.key) : [];
-    const trailerPick=
-      videos.find(v=>v.type==="Trailer"&&v.official) ||
-      videos.find(v=>v.type==="Trailer") ||
-      videos.find(v=>v.type==="Teaser"&&v.official) ||
-      videos.find(v=>v.type==="Teaser");
-    fillField(cfg.trailerId,"trailer",
-      trailerPick?"https://www.youtube.com/watch?v="+trailerPick.key:"");
-
-    const castNames=detail.credits&&Array.isArray(detail.credits.cast)
-      ? detail.credits.cast.filter(c=>c&&c.name).slice(0,5).map(c=>c.name) : [];
-    fillField(cfg.castId,"cast",
-      castNames.length?castNames.join(", ").slice(0,500):"");
+      meta.runtime_minutes?String(meta.runtime_minutes):"");
+    fillField(cfg.languageId,"language",meta.language);
+    fillField(cfg.trailerId,"trailer",meta.trailer_url);
+    fillField(cfg.castId,"cast",meta.cast);
 
     /* Genres: add matches to the picker, never remove existing picks,
        never create new genres. */
@@ -2628,6 +2672,212 @@ $("editTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
   picker:()=>editGenres,updatePreview:updateEditPreview
 }));
 
+/* ===== Metadata Backfill: fill empty 3B fields for existing titles =====
+   Safety rules:
+   - Only director / runtime_minutes / language / trailer_url / cast are
+     ever written, and only when the saved value is empty AND TMDB has a
+     value. A field TMDB cannot fill is left out of the request entirely.
+   - The Worker treats a missing key as "leave unchanged" for description,
+     backdrop, the five metadata fields, genres and collections, so those
+     keys are omitted here on purpose: they cannot be cleared or altered.
+   - The core fields the Worker always rewrites (title, category, quality,
+     year, IMDb rating, poster, watch/download links) are sent back exactly
+     as read from GET /titles/:id, byte for byte.
+   - Uses ANAS's own TMDB API key from this browser, same as Fetch. */
+const BACKFILL_FIELDS=["director","runtime_minutes","language","trailer_url","cast"];
+let backfillMissing=null;   /* titles from the last scan that need metadata */
+let backfillRunning=false;
+let backfillStop=false;
+
+function backfillIsEmpty(value){
+  return value===null||value===undefined||value==="";
+}
+function backfillMissingFields(t){
+  return BACKFILL_FIELDS.filter(f=>backfillIsEmpty(t[f]));
+}
+function backfillSleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function backfillPaceMs(){
+  const override=Number(window.__kaiflixBackfillPaceMs);
+  return Number.isFinite(override)&&override>=0?override:350;
+}
+function backfillSetProgress(done,total){
+  const pct=total?Math.round(done/total*100):0;
+  $("backfillProgressFill").style.width=pct+"%";
+  $("backfillProgressBar").setAttribute("aria-valuenow",String(pct));
+}
+function backfillLog(text){
+  const li=document.createElement("li");
+  li.textContent=text;
+  $("backfillLog").append(li);
+  li.scrollIntoView({block:"nearest"});
+}
+function backfillCountsText(c,total,done){
+  return "Processed "+done+" of "+total+
+    " · ✅ Updated "+c.updated+
+    " · ⏭ Already complete "+c.skipped+
+    " · 🔍 Not on TMDB "+c.notFound+
+    " · ⚠ Failed "+c.failed;
+}
+async function backfillScan(){
+  if(!adminUnlocked){
+    msg("backfillMessage","Log in as admin first, then scan the catalog.","error");
+    return null;
+  }
+  const list=await api("/titles");
+  const all=Array.isArray(list)?list:[];
+  backfillMissing=all.filter(t=>backfillMissingFields(t).length>0);
+  return {total:all.length,missing:backfillMissing.length};
+}
+$("backfillScan").addEventListener("click",async()=>{
+  if(backfillRunning)return;
+  $("backfillScan").disabled=true;
+  $("backfillStart").disabled=true;
+  msg("backfillMessage","Scanning catalog...","info");
+  try{
+    const scan=await backfillScan();
+    if(!scan)return;
+    backfillSetProgress(0,scan.missing);
+    $("backfillCounts").textContent="";
+    msg("backfillMessage",
+      scan.missing
+        ? scan.missing+" of "+scan.total+" titles are missing director, runtime, language, trailer or cast. Press Start Backfill to fill the empty fields from TMDB."
+        : "All "+scan.total+" titles already have director, runtime, language, trailer and cast. Nothing to backfill.",
+      scan.missing?"info":"ok");
+    $("backfillStart").disabled=!scan.missing;
+  }catch(e){
+    msg("backfillMessage","Scan failed: "+e.message,"error");
+  }finally{
+    $("backfillScan").disabled=false;
+  }
+});
+window.addEventListener("beforeunload",e=>{
+  if(backfillRunning){e.preventDefault();e.returnValue="";}
+});
+$("backfillStop").addEventListener("click",()=>{
+  if(!backfillRunning)return;
+  backfillStop=true;
+  $("backfillStop").disabled=true;
+  msg("backfillMessage","Stopping after the current title...","info");
+});
+$("backfillStart").addEventListener("click",async()=>{
+  if(backfillRunning)return;
+  if(!adminUnlocked){
+    msg("backfillMessage","Log in as admin first, then start the backfill.","error");
+    return;
+  }
+  const key=$("tmdbKey").value.trim()||tmdbSavedKey();
+  if(!key){
+    msg("backfillMessage","Save your TMDB API key in the Add panel first, then come back and press Start Backfill. Get a free key at themoviedb.org → Settings → API.","error");
+    return;
+  }
+  if(!backfillMissing||!backfillMissing.length){
+    msg("backfillMessage","Press Scan Catalog first.","error");
+    return;
+  }
+  const queue=backfillMissing.slice();
+  if(!confirm("Backfill metadata for "+queue.length+" titles from TMDB?\n\nOnly empty director, runtime, language, trailer and cast fields are filled. Nothing already saved is overwritten, and the IMDb rating is never changed.\n\nKeep this tab open until it finishes."))return;
+
+  backfillRunning=true;
+  backfillStop=false;
+  $("backfillScan").disabled=true;
+  $("backfillStart").disabled=true;
+  $("backfillStop").disabled=false;
+  $("backfillLog").replaceChildren();
+  const counts={updated:0,skipped:0,notFound:0,failed:0};
+  let done=0;
+  backfillSetProgress(0,queue.length);
+  $("backfillCounts").textContent=backfillCountsText(counts,queue.length,0);
+
+  for(const item of queue){
+    if(backfillStop||!adminUnlocked)break;
+    msg("backfillMessage","Working on “"+item.title+"” ("+(done+1)+" of "+queue.length+")...","info");
+    let attempt=0;
+    while(true){
+      try{
+        const full=await api("/titles/"+item.id);
+        const missing=backfillMissingFields(full);
+        if(!missing.length){
+          counts.skipped++;
+          break;
+        }
+        const found=await tmdbSearchBest(
+          full.title,
+          full.year?String(full.year):"",
+          full.category,
+          key
+        );
+        if(!found){
+          counts.notFound++;
+          backfillLog("🔍 "+full.title+(full.year?" ("+full.year+")":"")+" — no TMDB match, left unchanged.");
+          break;
+        }
+        const meta=tmdbMetadata(found.detail,full.category==="Movie");
+        const fills={};
+        missing.forEach(f=>{
+          if(!backfillIsEmpty(meta[f]))fills[f]=meta[f];
+        });
+        if(!Object.keys(fills).length){
+          counts.failed++;
+          backfillLog("⚠ "+full.title+" — TMDB match had none of the missing metadata, left unchanged.");
+          break;
+        }
+        /* Core fields exactly as saved; everything else omitted so the
+           Worker leaves it unchanged. Only empty metadata is added. */
+        const body={
+          title:full.title,
+          category:full.category,
+          quality:full.quality||"WEB-DL",
+          year:full.year??null,
+          imdb_rating:full.imdb_rating??null,
+          poster_url:full.poster_url??null,
+          watch_url:full.watch_url??null,
+          download_url:full.download_url??null,
+          ...fills
+        };
+        const opts=adminOptions("PUT",body);
+        if(!opts)throw new Error("Admin password missing — backfill stopped.");
+        await api("/titles/"+item.id,opts);
+        counts.updated++;
+        break;
+      }catch(e){
+        if(e&&e.status===429&&attempt<2&&!backfillStop){
+          attempt++;
+          const waitMs=attempt===1?5000:15000;
+          msg("backfillMessage","TMDB rate limit hit. Pausing "+(waitMs/1000)+" seconds, then continuing with “"+item.title+"”...","info");
+          await backfillSleep(waitMs);
+          continue;
+        }
+        counts.failed++;
+        backfillLog("⚠ "+item.title+" — "+(e&&e.message?e.message:"failed")+" Left unchanged, continuing.");
+        break;
+      }
+    }
+    done++;
+    backfillSetProgress(done,queue.length);
+    $("backfillCounts").textContent=backfillCountsText(counts,queue.length,done);
+    if(done<queue.length&&!backfillStop)await backfillSleep(backfillPaceMs());
+  }
+
+  const stopped=backfillStop||done<queue.length;
+  backfillRunning=false;
+  $("backfillScan").disabled=false;
+  $("backfillStop").disabled=true;
+  let remaining=null;
+  try{
+    const scan=await backfillScan();
+    if(scan)remaining=scan.missing;
+  }catch{/* summary below still reports the run itself */}
+  $("backfillStart").disabled=!remaining;
+  msg("backfillMessage",
+    (stopped?"⏹ Backfill stopped. ":"✅ Backfill finished. ")+
+    backfillCountsText(counts,queue.length,done)+
+    (remaining===null?"":remaining
+      ? " "+remaining+" titles still miss some metadata (see the list above) — you can run it again later."
+      : " Every title now has director, runtime, language, trailer and cast."),
+    stopped?"info":"ok");
+  if(typeof loadTitles==="function")loadTitles();
+});
+
 /* Catalog loads after login (see unlockPanel). */
 </script>
 <script>
@@ -2665,9 +2915,9 @@ $("editTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
     dashboardPanel:"home",loginPanel:"home",addPanel:"home",
     catalogPanel:"catalog",editPanel:"catalog",seriesPanel:"catalog",episodePanel:"catalog",
     genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports",
-    requestsPanel:"requests",announcementsPanel:"announcements"
+    requestsPanel:"requests",backfillPanel:"backfill",announcementsPanel:"announcements"
   };
-  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",announcements:"announcementsPanel"};
+  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
   var currentView="home";
   function setActiveNav(view){
     document.querySelectorAll(".side-nav a,.topnav a").forEach(function(x){

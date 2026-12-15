@@ -1423,7 +1423,8 @@ export default {
       if (path === "/api/titles" && request.method === "GET") {
         const result = await env.DB.prepare(
           `SELECT id, title, category, year, poster_url,
-                  watch_url, download_url, quality, imdb_rating, created_at
+                  watch_url, download_url, quality, imdb_rating, created_at,
+                  director, runtime_minutes, language, trailer_url, "cast"
            FROM titles
            ORDER BY created_at DESC, id DESC`
         ).all();
