@@ -1006,7 +1006,26 @@ export default {
     }
 
     if (!path.startsWith("/api/")) {
-      if (env.ASSETS) return env.ASSETS.fetch(request);
+      if (env.ASSETS) {
+        // PWA files: the service worker must never be served stale, and
+        // the manifest needs its JSON content type on every browser.
+        if (path === "/sw.js" || path === "/manifest.webmanifest") {
+          const asset = await env.ASSETS.fetch(request);
+          const assetHeaders = new Headers(asset.headers);
+          assetHeaders.set("Cache-Control", "no-cache");
+          if (path === "/sw.js") {
+            assetHeaders.set("Content-Type", "text/javascript; charset=utf-8");
+            assetHeaders.set("Service-Worker-Allowed", "/");
+          } else {
+            assetHeaders.set("Content-Type", "application/manifest+json");
+          }
+          return new Response(asset.body, {
+            status: asset.status,
+            headers: assetHeaders,
+          });
+        }
+        return env.ASSETS.fetch(request);
+      }
 
       return new Response("KaiFlix server is running.", {
         headers: { "Content-Type": "text/plain; charset=utf-8" },

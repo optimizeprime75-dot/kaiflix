@@ -9,6 +9,11 @@
 
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/favicon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KaiFlix">
 
 <style>
 :root{color-scheme:dark;--bg:#07111f;--panel:#0d1a2b;--line:#25374d;--gold:#e8bd68;--gold-light:#ffe3a0;--gold-dark:#b58a3e;--muted:#a6b5c9;--white:#f5f7fc}
@@ -179,6 +184,10 @@ h2{margin:0;font-size:clamp(22px,3vw,28px);letter-spacing:-.5px}
 .report-msg.ok{color:#4ade80}
 .report-msg.error{color:#f87171}
 .request-fab{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+.install-fab{bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+.ios-install-hint{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid rgba(232,189,104,.45);border-radius:14px;background:rgba(7,17,31,.96);color:var(--white);font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.5);backdrop-filter:blur(14px)}
+.ios-install-hint p{margin:0;flex:1;line-height:1.45}
+.ios-install-hint button{flex:none;padding:7px 12px;border:1px solid rgba(232,189,104,.5);border-radius:999px;background:transparent;color:var(--gold-light);font-size:12px;font-weight:850;cursor:pointer}
 .request-existing{margin-top:12px;padding:12px;border:1px solid rgba(232,189,104,.35);border-radius:10px;background:rgba(232,189,104,.08);color:#f0dfbc;font-size:13px;line-height:1.6}
 .request-existing button{display:inline-block;margin-top:8px;padding:9px 14px;border:0;border-radius:8px;background:linear-gradient(110deg,var(--gold-dark),var(--gold-light));color:#15120b;font-size:13px;font-weight:900;cursor:pointer}
 body.modal-open{overflow:hidden}
@@ -629,6 +638,7 @@ body::before,body::after{will-change:transform}
 <!-- END REPORT A PROBLEM -->
 <!-- REQUEST A TITLE -->
 <button type="button" class="report-fab request-fab" id="requestFab" aria-haspopup="dialog">✦ Request a Title</button>
+<button type="button" class="report-fab install-fab hidden" id="installFab">⬇ Install App</button>
 
 <div class="report-modal hidden" id="requestModal" role="dialog" aria-modal="true" aria-labelledby="requestHeading">
   <div class="report-box">
@@ -3075,6 +3085,68 @@ if (
 ) {
   route();
 }
+</script>
+<script>
+/* PWA: service worker + install prompt (phase 3C). */
+(function () {
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+
+  const installFab = document.getElementById("installFab");
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  if (!installFab || isStandalone) return;
+
+  let deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredPrompt = event;
+    installFab.classList.remove("hidden");
+  });
+
+  installFab.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    const promptEvent = deferredPrompt;
+    deferredPrompt = null;
+    installFab.classList.add("hidden");
+    try {
+      await promptEvent.prompt();
+      await promptEvent.userChoice;
+    } catch {}
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    installFab.classList.add("hidden");
+  });
+
+  /* iOS Safari never fires beforeinstallprompt: show a one-time hint. */
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const isSafari = /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+  let hintDismissed = false;
+  try {
+    hintDismissed = localStorage.getItem("kaiflixIosInstallHintDismissed") === "1";
+  } catch {}
+  if (isIos && isSafari && !hintDismissed) {
+    const hint = document.createElement("div");
+    hint.className = "ios-install-hint";
+    hint.setAttribute("role", "note");
+    hint.innerHTML =
+      "<p>Install KaiFlix: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p>" +
+      '<button type="button" id="iosInstallHintClose">Got it</button>';
+    document.body.appendChild(hint);
+    hint.querySelector("#iosInstallHintClose").addEventListener("click", () => {
+      hint.remove();
+      try {
+        localStorage.setItem("kaiflixIosInstallHintDismissed", "1");
+      } catch {}
+    });
+  }
+})();
 </script>
 </body>
 </html>
