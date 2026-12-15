@@ -981,11 +981,15 @@ async function handleTitlePage(request, env, id) {
 
 
 /* ---------- UPCOMING RELEASES (TMDB, public, read only) ----------
-   GET /api/upcoming returns upcoming movies + TV from TMDB using the
-   TMDB_API_KEY secret (set in Cloudflare, never sent to visitors).
-   Without the secret it returns {configured:false, results:[]} so the
-   homepage falls back to its curated list. Responses with real TMDB
-   data are edge-cached for 6 hours (s-maxage=21600). */
+   GET /api/upcoming returns 100+ upcoming movies + TV + anime from
+   TMDB using the TMDB_API_KEY secret (set in Cloudflare, never sent
+   to visitors). Several popularity-sorted discover pages are fetched
+   and quality-filtered so obscure titles do not fill the list, and a
+   small curated set of big releases is pinned with verified dates
+   (curated date wins over TMDB regional dates). Without the secret
+   it returns {configured:false, results:[]} so the homepage falls
+   back to its curated list. Real TMDB responses are edge-cached
+   for 6 hours (s-maxage=21600). */
 function upcomingJson(data, cacheSeconds) {
   const response = json(data);
   response.headers.set(
@@ -1001,10 +1005,45 @@ function tmdbImage(path, size) {
   return path ? "https://image.tmdb.org/t/p/" + size + path : "";
 }
 
+/* Big releases pinned with verified dates (checked 2026-12-15).
+   TMDB regional dates differ (e.g. Doomsday 16 Dec), so these win. */
+const CURATED_UPCOMING = [
+  { title: "Avengers: Doomsday", category: "Movie", date: "2026-12-18",
+    where: "Cinemas",
+    poster: "https://image.tmdb.org/t/p/w500/x7HpyoDgnQ69VG9T7X8EPpBFQ8K.jpg" },
+  { title: "Dune: Part Three", category: "Movie", date: "2026-12-18",
+    where: "Cinemas", poster: "" },
+  { title: "King", category: "Movie", date: "2026-12-24", where: "Cinemas",
+    poster: "https://images.filmibeat.com/ph-big/2026/10/king1793095958_0.jpg" },
+  { title: "Grotesqqque", category: "Anime", date: "2026-12-25",
+    where: "Netflix",
+    poster: "https://thumb.wikimedia.org/wikipedia/en/thumb/6/6c/Grotesqqque_poster.jpg/250px-Grotesqqque_poster.jpg" },
+  { title: "THE ONE PIECE", category: "Anime", date: "2027-02-04",
+    where: "Netflix", poster: "" },
+  { title: "Vought Rising", category: "TV Series", date: "2027-03-03",
+    where: "Prime Video", poster: "" },
+  { title: "Sonic the Hedgehog 4", category: "Movie", date: "2027-03-19",
+    where: "Cinemas", poster: "" },
+  { title: "Godzilla x Kong: Supernova", category: "Movie",
+    date: "2027-03-26", where: "Cinemas", poster: "" },
+  { title: "How to Train Your Dragon 2", category: "Movie",
+    date: "2027-06-11", where: "Cinemas", poster: "" },
+  { title: "Spider-Man: Beyond the Spider-Verse", category: "Movie",
+    date: "2027-06-18", where: "Cinemas", poster: "" },
+];
+
+const UPCOMING_LANGS = new Set(
+  ["en", "hi", "ja", "ko", "bn", "ta", "te", "ml", "kn"]);
+
+function upcomingNormTitle(title) {
+  return String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
 function mapTmdbUpcoming(item, kind) {
   const date = kind === "movie" ? item.release_date : item.first_air_date;
   const title = kind === "movie" ? item.title : item.name;
   if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return null;
+  if (item.adult) return null;
   const isAnime =
     Array.isArray(item.genre_ids) &&
     item.genre_ids.includes(16) &&
@@ -1018,57 +1057,121 @@ function mapTmdbUpcoming(item, kind) {
     backdrop: tmdbImage(item.backdrop_path, "w1280"),
     overview: typeof item.overview === "string" ? item.overview : "",
     popularity: Number(item.popularity) || 0,
+    voteCount: Number(item.vote_count) || 0,
+    language: item.original_language || "",
   };
 }
 
 async function handleUpcoming(env) {
   const key = env.TMDB_API_KEY;
   if (!key) {
-    // Not configured yet: homepage uses its curated fallback list.
-    // no-store so adding the secret takes effect immediately.
     return upcomingJson({ configured: false, results: [] }, 0);
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const todayDate = new Date();
+  const today = todayDate.toISOString().slice(0, 10);
+  const horizon = new Date(todayDate.getTime() + 365 * 86400000)
+    .toISOString().slice(0, 10);
   const base = "https://api.themoviedb.org/3";
-  const common = "api_key=" + encodeURIComponent(key) + "&language=en-US";
-  const urls = [
-    base + "/movie/upcoming?" + common + "&page=1",
-    base + "/discover/tv?" + common +
-      "&sort_by=first_air_date.asc&first_air_date.gte=" + today +
-      "&include_adult=false&page=1",
-  ];
-  const kinds = ["movie", "tv"];
+  const common = "api_key=" + encodeURIComponent(key) +
+    "&language=en-US&include_adult=false&sort_by=popularity.desc" +
+    "&with_original_language=en|hi|ja|ko|bn|ta|te|ml|kn";
+  const jobs = [];
+  for (let p = 1; p <= 6; p++) {
+    jobs.push({ kind: "movie", url: base + "/discover/movie?" + common +
+      "&primary_release_date.gte=" + today +
+      "&primary_release_date.lte=" + horizon + "&page=" + p });
+  }
+  for (let p = 1; p <= 4; p++) {
+    jobs.push({ kind: "tv", url: base + "/discover/tv?" + common +
+      "&first_air_date.gte=" + today +
+      "&first_air_date.lte=" + horizon + "&page=" + p });
+  }
+  for (let p = 1; p <= 3; p++) {
+    jobs.push({ kind: "tv", url: base + "/discover/tv?" + common +
+      "&with_genres=16&with_original_language=ja" +
+      "&first_air_date.gte=" + today +
+      "&first_air_date.lte=" + horizon + "&page=" + p });
+  }
   const settled = await Promise.allSettled(
-    urls.map(async (u) => {
-      const r = await fetch(u, { headers: { Accept: "application/json" } });
+    jobs.map(async (job) => {
+      const r = await fetch(job.url, { headers: { Accept: "application/json" } });
       if (!r.ok) throw new Error("TMDB " + r.status);
       const data = await r.json();
-      return Array.isArray(data.results) ? data.results : [];
+      return { kind: job.kind,
+        results: Array.isArray(data.results) ? data.results : [] };
     })
   );
   const ok = settled.filter((s) => s.status === "fulfilled");
   if (ok.length === 0) {
-    // TMDB unreachable: graceful empty result, frontend falls back.
     return upcomingJson({ configured: true, error: true, results: [] }, 0);
   }
-  const seen = new Set();
-  const results = [];
-  settled.forEach((s, i) => {
-    if (s.status !== "fulfilled") return;
-    for (const raw of s.value) {
-      const item = mapTmdbUpcoming(raw, kinds[i]);
-      if (!item || item.date < today) continue;
-      const dedupe = item.title.toLowerCase() + "|" + item.date;
-      if (seen.has(dedupe)) continue;
-      seen.add(dedupe);
-      results.push(item);
+
+  // Curated pinned titles first: their verified date wins, TMDB only
+  // fills a missing poster/backdrop/overview for the same title.
+  const byNorm = new Map();
+  for (const c of CURATED_UPCOMING) {
+    if (c.date < today) continue;
+    byNorm.set(upcomingNormTitle(c.title), {
+      title: c.title, category: c.category, date: c.date, where: c.where,
+      poster: c.poster || "", backdrop: "", overview: "",
+      popularity: 999, voteCount: 0, language: "en", curated: true,
+    });
+  }
+  const pool = [];
+  for (const s of ok) {
+    for (const raw of s.value.results) {
+      const item = mapTmdbUpcoming(raw, s.value.kind);
+      if (!item || item.date < today || item.date > horizon) continue;
+      const norm = upcomingNormTitle(item.title);
+      const pinned = byNorm.get(norm);
+      if (pinned) {
+        if (!pinned.poster && item.poster) pinned.poster = item.poster;
+        if (!pinned.backdrop && item.backdrop) pinned.backdrop = item.backdrop;
+        if (!pinned.overview && item.overview) pinned.overview = item.overview;
+        continue;
+      }
+      pool.push(item);
     }
-  });
-  results.sort(
-    (a, b) => a.date.localeCompare(b.date) || b.popularity - a.popularity
-  );
+  }
+  // Dedupe pool by normalized title, keep most popular copy.
+  pool.sort((a, b) => b.popularity - a.popularity);
+  const deduped = [];
+  const seen = new Set();
+  for (const item of pool) {
+    const norm = upcomingNormTitle(item.title);
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    deduped.push(item);
+  }
+  // Quality tiers: strict first, relax stepwise until 100+ total.
+  const latin = (t) => /[A-Za-z]/.test(t) &&
+    !/[^\x00-\x7F]/.test(t.replace(/[’‘“”–—·:]/g, ""));
+  const baseOk = (it) => it.poster && UPCOMING_LANGS.has(it.language) &&
+    latin(it.title);
+  const tiers = [
+    (it) => baseOk(it) && (it.popularity >= 8 || it.voteCount >= 10),
+    (it) => baseOk(it) && (it.popularity >= 3 || it.voteCount >= 3),
+    (it) => baseOk(it) && it.popularity >= 1,
+    (it) => baseOk(it),
+    (it) => it.poster && latin(it.title),
+  ];
+  const pinnedCount = byNorm.size;
+  let chosen = [];
+  for (const tier of tiers) {
+    chosen = deduped.filter(tier);
+    if (pinnedCount + chosen.length >= 110) break;
+  }
+  // Curated pinned titles always survive the cap; fill the rest by date.
+  const fill = chosen
+    .sort((a, b) => a.date.localeCompare(b.date) ||
+      b.popularity - a.popularity)
+    .slice(0, Math.max(0, 120 - pinnedCount));
+  const results = [...byNorm.values(), ...fill]
+    .sort((a, b) => a.date.localeCompare(b.date) ||
+      b.popularity - a.popularity)
+    .map(({ voteCount, language, curated, ...rest }) => rest);
   return upcomingJson(
-    { configured: true, source: "tmdb", results: results.slice(0, 24) },
+    { configured: true, source: "tmdb", count: results.length, results },
     21600
   );
 }

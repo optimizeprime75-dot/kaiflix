@@ -968,6 +968,20 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 20px rgba(34,211,238,.28);
   transition:transform .2s ease}
 .upcoming-request:hover{transform:translateY(-2px)}
+.upcoming-card{content-visibility:auto;contain-intrinsic-size:auto 420px}
+.upcoming-count-label{margin:16px 2px 0;color:var(--muted);font-size:13.5px;
+  font-weight:700}
+.upcoming-more-wrap{display:flex;justify-content:center;margin:22px 0 8px}
+.upcoming-more{padding:12px 30px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(125,211,252,.45);color:#e0f2fe;font-weight:800;
+  font-size:14.5px;background:linear-gradient(135deg,rgba(14,116,233,.55),
+  rgba(34,211,238,.35));backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  box-shadow:0 10px 30px rgba(2,132,199,.35),inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .25s ease,box-shadow .25s ease}
+.upcoming-more:hover{transform:translateY(-2px);
+  box-shadow:0 14px 36px rgba(2,132,199,.45),inset 0 1px 0 rgba(255,255,255,.4)}
+@media (prefers-reduced-motion:reduce){.upcoming-more{transition:none}}
 .upcoming-empty{margin:24px 0;padding:36px 22px;border-radius:26px;text-align:center;
   background:linear-gradient(150deg,rgba(255,255,255,.09),rgba(255,255,255,.03)),rgba(7,18,34,.66);
   border:1px solid rgba(56,189,248,.4);color:#e8f2fa}
@@ -1156,6 +1170,10 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
       <p class="section-subtitle" id="upcomingSubtitle">Movies, series and anime coming soon — tap Request and we will try to add it on KaiFlix.</p>
     </div>
     <div class="upcoming-grid" id="upcomingGrid"></div>
+    <p class="upcoming-count-label hidden" id="upcomingCountLabel" role="status"></p>
+    <div class="upcoming-more-wrap hidden" id="upcomingMoreWrap">
+      <button type="button" class="upcoming-more" id="upcomingMoreBtn">Show more</button>
+    </div>
     <div class="upcoming-empty hidden" id="upcomingEmpty" role="status">
       <strong>No upcoming releases right now</strong>
       <p>Check back soon — new release dates are added regularly.</p>
@@ -3665,17 +3683,23 @@ function upcomingHue(title) {
   for (const ch of String(title || "")) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return h;
 }
-function renderUpcomingPage(sourceList) {
+const UPCOMING_PAGE_SIZE = 24;
+let upcomingVisibleCount = UPCOMING_PAGE_SIZE;
+let upcomingCurrentList = null;
+function renderUpcomingPage(sourceList, keepCount) {
   const gridEl = document.getElementById("upcomingGrid");
   const emptyBox = document.getElementById("upcomingEmpty");
+  if (!keepCount) upcomingVisibleCount = UPCOMING_PAGE_SIZE;
   const list = (sourceList || UPCOMING_RELEASES)
     .map(item => ({...item, hue: item.hue ?? upcomingHue(item.title),
       days: upcomingDays(item.date)}))
     .filter(item => item.days >= 0)
     .sort((a, b) => a.days - b.days);
+  upcomingCurrentList = sourceList || UPCOMING_RELEASES;
+  const visible = list.slice(0, upcomingVisibleCount);
   gridEl.replaceChildren();
   const fragment = document.createDocumentFragment();
-  list.forEach(item => {
+  visible.forEach(item => {
     const card = document.createElement("article");
     card.className = "upcoming-card";
     const posterBox = document.createElement("div");
@@ -3732,7 +3756,26 @@ function renderUpcomingPage(sourceList) {
   gridEl.appendChild(fragment);
   emptyBox.classList.toggle("hidden", list.length > 0);
   gridEl.classList.toggle("hidden", list.length === 0);
+  const countLabel = document.getElementById("upcomingCountLabel");
+  const moreWrap = document.getElementById("upcomingMoreWrap");
+  if (countLabel && moreWrap) {
+    const total = list.length;
+    countLabel.textContent = total >= 100
+      ? "100+ upcoming titles — showing " + visible.length + " of " + total
+      : "Showing " + visible.length + " of " + total + " upcoming titles";
+    countLabel.classList.toggle("hidden", total === 0);
+    moreWrap.classList.toggle("hidden", visible.length >= total);
+    const moreBtn = document.getElementById("upcomingMoreBtn");
+    if (moreBtn) moreBtn.textContent =
+      "Show more (" + (total - visible.length) + " left)";
+  }
 }
+document.addEventListener("click", (event) => {
+  if (event.target && event.target.id === "upcomingMoreBtn") {
+    upcomingVisibleCount += UPCOMING_PAGE_SIZE;
+    renderUpcomingPage(upcomingCurrentList, true);
+  }
+});
 /* TMDB auto list via /api/upcoming (server holds the key). Falls back
    to the curated UPCOMING_RELEASES list when TMDB is not configured,
    unreachable, or returns nothing. Result cached for this page session. */
