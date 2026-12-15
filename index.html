@@ -363,6 +363,15 @@ body::before,body::after{will-change:transform}
 .movie-info h1{margin:0 0 12px}
 .movie-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
 .movie-chip{display:inline-block;padding:5px 11px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(255,255,255,.08);color:#e6edf7;font-size:11px;font-weight:800;letter-spacing:.4px}
+.detail-director{margin:0 0 14px;color:#bac7d8;font-size:13px;line-height:1.7}
+.detail-director strong{color:#e6edf7}
+.trailer-wrap{position:relative;margin:0 0 18px;border:1px solid var(--lg-border);border-radius:16px;overflow:hidden;background:#0b1727;aspect-ratio:16/9;max-width:760px}
+.trailer-wrap img{width:100%;height:100%;object-fit:cover;display:block;opacity:.85}
+.trailer-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.trailer-play{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;width:100%;border:0;background:linear-gradient(180deg,rgba(7,17,31,.15),rgba(7,17,31,.72));color:#fff;cursor:pointer;font:inherit}
+.trailer-play .trailer-icon{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:linear-gradient(110deg,var(--gold-dark),var(--gold-light));color:#15120b;font-size:24px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.trailer-play .trailer-label{font-size:13px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
+.trailer-play:hover .trailer-icon{transform:scale(1.06)}
 .movie-desc-title{margin:18px 0 6px;color:var(--gold);font-size:12px;letter-spacing:2px;text-transform:uppercase}
 .detail-description .movie-desc{margin:0;color:#d3deec;font-size:14px;line-height:1.85;white-space:pre-line;overflow-wrap:anywhere}
 .movie-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
@@ -2283,6 +2292,108 @@ function makeBackButton() {
   };
 }
 
+// Runtime like "2h 15m" / "45m"; empty when unknown.
+function formatRuntime(value) {
+  const minutes = Number(value);
+  if (!Number.isInteger(minutes) || minutes < 1) return "";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return rest + "m";
+  return rest ? hours + "h " + rest + "m" : hours + "h";
+}
+
+// "Director: Name" (movies) or "Creator: Name" (series/anime) line.
+// Nothing is shown when the field is empty, so older titles look unchanged.
+function makeDirectorLine(t) {
+  const name = typeof t.director === "string" ? t.director.trim() : "";
+  if (!name) return null;
+  const line = document.createElement("p");
+  line.className = "detail-director";
+  const label = document.createElement("strong");
+  label.textContent = (t.category === "Movie" ? "Director: " : "Creator: ");
+  line.append(label, document.createTextNode(name));
+  return line;
+}
+
+// "Cast: Name, Name" line. Nothing when empty.
+function makeCastLine(t) {
+  const names = typeof t.cast === "string" ? t.cast.trim() : "";
+  if (!names) return null;
+  const line = document.createElement("p");
+  line.className = "detail-director";
+  const label = document.createElement("strong");
+  label.textContent = "Cast: ";
+  line.append(label, document.createTextNode(names));
+  return line;
+}
+
+// YouTube video id from a stored trailer URL, or "" when not YouTube.
+function youtubeId(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const u = new URL(value.trim());
+    const host = u.hostname.toLowerCase().replace(/^(www\.|m\.)/, "");
+    let id = "";
+    if (host === "youtu.be") id = u.pathname.split("/").filter(Boolean)[0] || "";
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (u.pathname === "/watch") id = u.searchParams.get("v") || "";
+      else {
+        const m = u.pathname.match(/^\/(?:embed|shorts|live)\/([^/?#]+)/);
+        if (m) id = m[1];
+      }
+    }
+    return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : "";
+  } catch {
+    return "";
+  }
+}
+
+// Click-to-play trailer: thumbnail + play button first, the YouTube
+// iframe is only created after a click (fast page, no autoplay).
+function makeTrailer(t) {
+  const id = youtubeId(t.trailer_url);
+  if (!id) return null;
+
+  const wrap = document.createElement("div");
+  wrap.className = "trailer-wrap";
+
+  const thumb = document.createElement("img");
+  thumb.alt = "";
+  thumb.loading = "lazy";
+  thumb.decoding = "async";
+  thumb.src = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+  const backdrop = safeUrl(t.backdrop_url) || safeUrl(t.poster_url);
+  thumb.addEventListener("error", () => {
+    if (backdrop && thumb.src !== backdrop) thumb.src = backdrop;
+    else thumb.remove();
+  }, {once: false});
+
+  const play = document.createElement("button");
+  play.type = "button";
+  play.className = "trailer-play";
+  play.setAttribute("aria-label", "Play trailer");
+  const icon = document.createElement("span");
+  icon.className = "trailer-icon";
+  icon.textContent = "▶";
+  const label = document.createElement("span");
+  label.className = "trailer-label";
+  label.textContent = "Watch Trailer";
+  play.append(icon, label);
+
+  play.addEventListener("click", () => {
+    const frame = document.createElement("iframe");
+    frame.src = "https://www.youtube-nocookie.com/embed/" + id +
+      "?autoplay=1&rel=0";
+    frame.title = "Trailer";
+    frame.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
+    frame.allowFullscreen = true;
+    wrap.replaceChildren(frame);
+  });
+
+  wrap.append(thumb, play);
+  return wrap;
+}
+
 // Description block for TV Series and Anime pages. It reads the same "description"
 // field and uses the same styles as the Movie page. Nothing is shown when it is empty.
 function makeOverview(t) {
@@ -2482,6 +2593,22 @@ function renderMovieDetails(t) {
   quality.textContent = isHall ? "HALL PRINT" : (t.quality || "WEB-DL");
   chips.appendChild(quality);
 
+  const runtimeText = formatRuntime(t.runtime_minutes);
+  if (runtimeText) {
+    const runtime = document.createElement("span");
+    runtime.className = "movie-chip";
+    runtime.textContent = runtimeText;
+    chips.appendChild(runtime);
+  }
+
+  const languageText = typeof t.language === "string" ? t.language.trim() : "";
+  if (languageText) {
+    const language = document.createElement("span");
+    language.className = "movie-chip";
+    language.textContent = languageText;
+    chips.appendChild(language);
+  }
+
   info.appendChild(chips);
 
   const rating = makeImdbRating(t.imdb_rating, true);
@@ -2489,6 +2616,15 @@ function renderMovieDetails(t) {
 
   const taxChips = makeTaxonomyChips(t);
   if (taxChips) info.appendChild(taxChips);
+
+  const directorLine = makeDirectorLine(t);
+  if (directorLine) info.appendChild(directorLine);
+
+  const castLine = makeCastLine(t);
+  if (castLine) info.appendChild(castLine);
+
+  const trailer = makeTrailer(t);
+  if (trailer) info.appendChild(trailer);
 
   const story = typeof t.description === "string" ? t.description.trim() : "";
   if (story) {
@@ -2597,7 +2733,12 @@ async function openTitle(id) {
     description.appendChild(heading);
 
     const meta = document.createElement("p");
-    meta.textContent = [t.category, t.year || "Year unknown"].filter(Boolean).join(" · ");
+    meta.textContent = [
+      t.category,
+      t.year || "Year unknown",
+      formatRuntime(t.runtime_minutes),
+      typeof t.language === "string" ? t.language.trim() : ""
+    ].filter(Boolean).join(" · ");
     description.appendChild(meta);
 
     const rating = makeImdbRating(t.imdb_rating, true);
@@ -2605,6 +2746,12 @@ async function openTitle(id) {
 
     const taxChips = makeTaxonomyChips(t);
     if (taxChips) description.appendChild(taxChips);
+
+    const directorLine = makeDirectorLine(t);
+    if (directorLine) description.appendChild(directorLine);
+
+    const castLine = makeCastLine(t);
+    if (castLine) description.appendChild(castLine);
 
     const watchlistWrap = document.createElement("div");
     watchlistWrap.className = "detail-watchlist";
@@ -2617,6 +2764,9 @@ async function openTitle(id) {
 
     layout.appendChild(description);
     detailContent.appendChild(layout);
+
+    const trailer = makeTrailer(t);
+    if (trailer) detailContent.appendChild(trailer);
 
     const overview = makeOverview(t);
     if (overview) detailContent.appendChild(overview);

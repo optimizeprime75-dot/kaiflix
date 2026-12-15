@@ -212,11 +212,34 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 
 /* ---- Section views: one page per section (mobile feedback) ---- */
 [data-view].view-hidden{display:none!important;}
+
+/* ===== LOGIN GATE ===== */
+#loginGate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px 14px}
+.login-card{width:min(420px,100%);padding:30px 26px;border:1px solid var(--line);border-radius:var(--radius);background:var(--glass);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:fadeUp .4s ease both}
+.login-brand{font-size:30px;font-weight:900;letter-spacing:-1px;color:#fff;text-align:center}
+.login-brand span{color:var(--gold)}
+.login-brand small{margin-left:7px;padding:3px 7px;border:1px solid rgba(232,189,104,.4);border-radius:6px;color:var(--gold-light);font-size:10px;font-weight:800;letter-spacing:1.6px;vertical-align:middle}
+.login-card h2{text-align:center;margin:16px 0 4px}
+.login-card .login-hint{text-align:center;margin:0}
+.side-logout{margin-top:auto;text-align:left}
+.top-logout{flex:0 0 auto}
 .topnav a.active{background:rgba(232,189,104,.14);color:var(--gold-light)}
 </style>
 </head>
-<body>
-<aside class="sidebar" id="sidebar" aria-label="Admin navigation">
+<body class="admin-locked">
+<section id="loginGate" aria-labelledby="loginTitle">
+<form id="loginForm" class="login-card" novalidate>
+<div class="login-brand">Kai<span>Flix</span> ✦<small>ADMIN</small></div>
+<h2 id="loginTitle">🔐 Admin Login</h2>
+<p class="hint login-hint">Enter the admin password to open the panel.</p>
+<label for="password">Admin Password</label>
+<input id="password" type="password" autocomplete="current-password" placeholder="Enter admin password" autofocus>
+<button class="full" id="loginButton" type="submit">Login</button>
+<div id="loginMessage" class="message" role="status" aria-live="polite"></div>
+<p class="hint">The password is checked by the server and is not stored by this page. Reloading the page asks for it again.</p>
+</form>
+</section>
+<aside class="sidebar" id="sidebar" hidden aria-label="Admin navigation">
 <div class="side-brand">Kai<span>Flix</span> ✦<small>ADMIN</small></div>
 <nav class="side-nav" aria-label="Admin sections">
 <a href="#dashboardPanel" class="active">✦ Dashboard</a>
@@ -227,16 +250,15 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a href="#reportsPanel">🚩 Reports</a>
 <a href="#requestsPanel">✦ Requests</a>
 <a href="#announcementsPanel">📣 Announcements</a>
-<a href="#loginPanel">🔐 Login</a>
+<button id="logoutBtn" type="button" class="secondary side-logout">🚪 Logout</button>
 </nav>
 <div class="side-foot">kaiflix.bond &middot; Admin Panel</div>
 </aside>
-<div class="backdrop" id="drawerBackdrop" aria-hidden="true"></div>
-<header class="topbar">
+<div class="backdrop" id="drawerBackdrop" aria-hidden="true" hidden></div>
+<header class="topbar" id="topbar" hidden>
 <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
 <div class="brand">Kai<span>Flix</span> ✦<small>ADMIN</small></div>
 <nav class="topnav" aria-label="Admin sections">
-<a href="#loginPanel">🔐 Login</a>
 <a href="#addPanel">➕ Add</a>
 <a href="#catalogPanel">📚 Catalog</a>
 <a href="#genresPanel">🏷️ Genres</a>
@@ -245,9 +267,10 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a href="#requestsPanel">✦ Requests</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 </nav>
+<button id="logoutBtnTop" type="button" class="secondary top-logout">🚪 Logout</button>
 </header>
 
-<div class="container">
+<div class="container" id="adminContainer" hidden>
 <div class="page-head" data-view="home">
 <h1>🎬 KaiFlix Admin Panel</h1>
 <p class="hint">Manage movies, ratings, quality, TV series, anime, seasons and episodes.</p>
@@ -280,13 +303,6 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 </div>
 </div>
 </div>
-</section>
-
-<section class="panel" id="loginPanel" data-view="home">
-<h2>🔐 Admin Login</h2>
-<label for="password">Admin Password</label>
-<input id="password" type="password" autocomplete="current-password" placeholder="Enter admin password">
-<p class="hint">Password is used for protected requests and is not stored by this page.</p>
 </section>
 
 <section class="panel" id="addPanel" data-view="home">
@@ -327,7 +343,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 
 <div class="tmdb-row">
 <button id="addTmdbFetch" type="button" class="secondary">✨ Fetch from TMDB</button>
-<span class="hint">Fills empty poster, backdrop, description, year and genres from TMDB. IMDb rating is never changed.</span>
+<span class="hint">Fills empty poster, backdrop, description, year, genres, director, runtime, language, trailer and cast from TMDB. IMDb rating is never changed.</span>
 </div>
 
 <div class="tmdb-key-row">
@@ -362,6 +378,31 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 
 <label for="description">Description (optional)</label>
 <textarea id="description" maxlength="2000" rows="4" placeholder="Short story summary shown on the Movie Details page"></textarea>
+
+<div class="field-row">
+<div>
+<label for="director">Director / Creator (optional)</label>
+<input id="director" maxlength="200" placeholder="e.g. Christopher Nolan">
+</div>
+<div>
+<label for="language">Language (optional)</label>
+<input id="language" maxlength="60" placeholder="e.g. English">
+</div>
+</div>
+
+<div class="field-row">
+<div>
+<label for="runtime">Runtime (minutes, optional)</label>
+<input id="runtime" type="number" min="1" max="1000" placeholder="e.g. 135">
+</div>
+<div></div>
+</div>
+
+<label for="trailer">Trailer URL (YouTube, optional)</label>
+<input id="trailer" type="url" maxlength="300" placeholder="https://www.youtube.com/watch?v=...">
+
+<label for="cast">Cast (optional)</label>
+<input id="cast" maxlength="500" placeholder="e.g. Timothée Chalamet, Zendaya">
 
 <div id="addGenrePicker" class="picker"></div>
 <div id="addCategoryPicker" class="picker"></div>
@@ -439,6 +480,31 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <label for="editDescription">Description (optional)</label>
 <textarea id="editDescription" maxlength="2000" rows="4" placeholder="Short story summary shown on the Movie Details page"></textarea>
 
+<div class="field-row">
+<div>
+<label for="editDirector">Director / Creator (optional)</label>
+<input id="editDirector" maxlength="200" placeholder="e.g. Christopher Nolan">
+</div>
+<div>
+<label for="editLanguage">Language (optional)</label>
+<input id="editLanguage" maxlength="60" placeholder="e.g. English">
+</div>
+</div>
+
+<div class="field-row">
+<div>
+<label for="editRuntime">Runtime (minutes, optional)</label>
+<input id="editRuntime" type="number" min="1" max="1000" placeholder="e.g. 135">
+</div>
+<div></div>
+</div>
+
+<label for="editTrailer">Trailer URL (YouTube, optional)</label>
+<input id="editTrailer" type="url" maxlength="300" placeholder="https://www.youtube.com/watch?v=...">
+
+<label for="editCast">Cast (optional)</label>
+<input id="editCast" maxlength="500" placeholder="e.g. Timothée Chalamet, Zendaya">
+
 <div id="editGenrePicker" class="picker"></div>
 <div id="editCategoryPicker" class="picker"></div>
 
@@ -504,7 +570,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 
 <section class="panel" id="reportsPanel" data-view="reports">
 <h2>🚩 Visitor Reports</h2>
-<p class="hint">Problems reported by visitors. Reports can only be loaded with the Admin Password entered above.</p>
+<p class="hint">Problems reported by visitors. Reports can only be loaded after admin login.</p>
 
 <div class="grid">
 <div>
@@ -529,13 +595,13 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 </div>
 
 <button id="loadReports" class="secondary full" type="button">🔄 Load Reports</button>
-<div id="reportsMessage" class="message hint">Enter the Admin Password above, then press Load Reports.</div>
+<div id="reportsMessage" class="message hint">Press Load Reports to see visitor reports.</div>
 <div id="reportList"></div>
 </section>
 
 <section class="panel" id="requestsPanel" data-view="requests">
 <h2>✦ Title Requests</h2>
-<p class="hint">Titles visitors asked for. Requests can only be loaded with the Admin Password entered above.</p>
+<p class="hint">Titles visitors asked for. Requests can only be loaded after admin login.</p>
 
 <div class="grid">
 <div>
@@ -550,13 +616,13 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 </div>
 
 <button id="loadRequests" class="secondary full" type="button">🔄 Load Requests</button>
-<div id="requestsMessage" class="message hint">Enter the Admin Password above, then press Load Requests.</div>
+<div id="requestsMessage" class="message hint">Press Load Requests to see title requests.</div>
 <div id="requestList"></div>
 </section>
 
 <section class="panel" id="announcementsPanel" data-view="announcements">
 <h2>📣 Announcement Management</h2>
-<p class="hint">Publish important information for KaiFlix visitors. Announcement data can only be loaded or changed with the Admin Password entered in the Login section. The server checks the password for every announcement request.</p>
+<p class="hint">Publish important information for KaiFlix visitors. Announcement data can only be loaded or changed after admin login. The server checks the password for every announcement request.</p>
 
 <form id="announcementForm" novalidate>
 <label for="announcementTitle">Announcement Title *</label>
@@ -617,7 +683,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 </div>
 
 <button id="loadAnnouncements" class="secondary full" type="button">🔄 Load Announcements</button>
-<div id="announcementsMessage" class="message hint" role="status">Enter the Admin Password in Login, then press Load Announcements.</div>
+<div id="announcementsMessage" class="message hint" role="status">Press Load Announcements to see announcement history.</div>
 <div id="announcementList"></div>
 </section>
 </div>
@@ -632,8 +698,15 @@ let activeTitle=null;
 let activeSeason=null;
 let seasons=[];
 let episodes=[];
+let adminUnlocked=false;
+let panelDataLoaded=false;
 
 function password(){
+  if(!adminUnlocked){
+    alert("Log in as admin first.");
+    $("password").focus();
+    return null;
+  }
   const p=$("password").value;
   if(!p){alert("Enter your Admin Password first.");$("password").focus();return null;}
   return p;
@@ -671,6 +744,97 @@ function adminOptions(method,body){
     ...(body===undefined?{}:{body:JSON.stringify(body)})
   };
 }
+/* ===== Login gate: panel stays hidden until the server verifies =====
+   The password lives only in the gate input's memory for this page
+   session. It is never written to localStorage/sessionStorage, so a
+   reload always asks again. True security is server-side: every
+   protected request still carries X-Admin-Password and is checked
+   by the Worker. This gate only keeps the panel out of sight. */
+function setLockedUi(locked){
+  document.body.classList.toggle("admin-locked",locked);
+  document.body.classList.remove("drawer-open");
+  $("loginGate").hidden=!locked;
+  $("sidebar").hidden=locked;
+  $("drawerBackdrop").hidden=locked;
+  $("topbar").hidden=locked;
+  $("adminContainer").hidden=locked;
+}
+function unlockPanel(){
+  adminUnlocked=true;
+  setLockedUi(false);
+  msg("loginMessage","","info");
+  if(!panelDataLoaded){
+    panelDataLoaded=true;
+    loadTaxonomy(TAX.genre);
+    loadTaxonomy(TAX.category);
+    loadTitles();
+  }
+  /* Land on the deep-linked view now that panels are visible. */
+  const h=(location.hash||"").replace("#","");
+  if(h&&$(h)){
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    setTimeout(()=>{const el=$(h);if(el)el.scrollIntoView();},0);
+  }
+}
+function lockPanel(message){
+  adminUnlocked=false;
+  panelDataLoaded=false;
+  $("password").value="";
+  $("tmdbKey").value="";
+  titles=[];
+  ["titleList","reportList","requestList","announcementList","recentList"]
+    .forEach(id=>{const el=$(id);if(el)el.replaceChildren();});
+  setLockedUi(true);
+  msg("loginMessage",message||"","info");
+  $("password").focus();
+}
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const entered=$("password").value;
+  const button=$("loginButton");
+  if(!entered){
+    msg("loginMessage","Enter the admin password.","error");
+    $("password").focus();
+    return;
+  }
+  button.disabled=true;
+  const oldText=button.textContent;
+  button.textContent="⏳ Checking...";
+  msg("loginMessage","","info");
+  try{
+    let response;
+    try{
+      response=await fetch(API+"/admin/verify",{
+        headers:{"X-Admin-Password":entered}
+      });
+    }catch{
+      msg("loginMessage","Could not reach the server. Check your internet connection and try again.","error");
+      return;
+    }
+    if(response.status===401){
+      $("password").value="";
+      msg("loginMessage","Incorrect admin password. Try again.","error");
+      $("password").focus();
+      return;
+    }
+    if(!response.ok){
+      msg("loginMessage","Login check failed ("+response.status+"). Try again in a moment.","error");
+      return;
+    }
+    unlockPanel();
+  }finally{
+    button.disabled=false;
+    button.textContent=oldText;
+  }
+});
+$("logoutBtn").addEventListener("click",()=>lockPanel("Logged out. Enter the admin password to open the panel again."));
+$("logoutBtnTop").addEventListener("click",()=>lockPanel("Logged out. Enter the admin password to open the panel again."));
+setLockedUi(true);
+$("password").focus();
+window.addEventListener("load",()=>{
+  if(!adminUnlocked)$("password").focus();
+});
+
 function ratingValue(id){
   const value=$(id).value.trim();
   return value===""?null:Number(value);
@@ -848,8 +1012,18 @@ async function loadEditExtras(id){
   editExtrasLoaded=false;
   $("editBackdrop").value="";
   $("editDescription").value="";
+  $("editDirector").value="";
+  $("editRuntime").value="";
+  $("editLanguage").value="";
+  $("editTrailer").value="";
+  $("editCast").value="";
   $("editBackdrop").disabled=true;
   $("editDescription").disabled=true;
+  $("editDirector").disabled=true;
+  $("editRuntime").disabled=true;
+  $("editLanguage").disabled=true;
+  $("editTrailer").disabled=true;
+  $("editCast").disabled=true;
   editGenres.setSelected([]);
   editCats.setSelected([]);
   editGenres.setLocked(true);
@@ -859,6 +1033,11 @@ async function loadEditExtras(id){
     if(editingId!==id)return;
     $("editBackdrop").value=full.backdrop_url||"";
     $("editDescription").value=full.description||"";
+    $("editDirector").value=full.director||"";
+    $("editRuntime").value=full.runtime_minutes??"";
+    $("editLanguage").value=full.language||"";
+    $("editTrailer").value=full.trailer_url||"";
+    $("editCast").value=full.cast||"";
     editGenres.setSelected((full.genres||[]).map(g=>g.id));
     editCats.setSelected((full.custom_categories||[]).map(c=>c.id));
     editExtrasLoaded=true;
@@ -868,6 +1047,11 @@ async function loadEditExtras(id){
     if(editingId===id){
       $("editBackdrop").disabled=false;
       $("editDescription").disabled=false;
+      $("editDirector").disabled=false;
+      $("editRuntime").disabled=false;
+      $("editLanguage").disabled=false;
+      $("editTrailer").disabled=false;
+      $("editCast").disabled=false;
       editGenres.setLocked(false);
       editCats.setLocked(false);
     }
@@ -915,6 +1099,11 @@ $("addForm").addEventListener("submit",async e=>{
     download_url:$("download").value.trim()||null,
     backdrop_url:$("backdrop").value.trim()||null,
     description:$("description").value.trim()||null,
+    director:$("director").value.trim()||null,
+    runtime_minutes:$("runtime").value?Number($("runtime").value):null,
+    language:$("language").value.trim()||null,
+    trailer_url:$("trailer").value.trim()||null,
+    cast:$("cast").value.trim()||null,
     genre_ids:addGenres.getSelected(),
     custom_category_ids:addCats.getSelected()
   });
@@ -963,6 +1152,16 @@ $("editForm").addEventListener("submit",async e=>{
   const extraDescription=$("editDescription").value.trim();
   if(editExtrasLoaded||extraBackdrop)editBody.backdrop_url=extraBackdrop||null;
   if(editExtrasLoaded||extraDescription)editBody.description=extraDescription||null;
+  const extraDirector=$("editDirector").value.trim();
+  const extraRuntime=$("editRuntime").value.trim();
+  const extraLanguage=$("editLanguage").value.trim();
+  if(editExtrasLoaded||extraDirector)editBody.director=extraDirector||null;
+  if(editExtrasLoaded||extraRuntime)editBody.runtime_minutes=extraRuntime?Number(extraRuntime):null;
+  if(editExtrasLoaded||extraLanguage)editBody.language=extraLanguage||null;
+  const extraTrailer=$("editTrailer").value.trim();
+  const extraCast=$("editCast").value.trim();
+  if(editExtrasLoaded||extraTrailer)editBody.trailer_url=extraTrailer||null;
+  if(editExtrasLoaded||extraCast)editBody.cast=extraCast||null;
   const pickedGenres=editGenres.getSelected();
   const pickedCats=editCats.getSelected();
   if(editExtrasLoaded||pickedGenres.length)editBody.genre_ids=pickedGenres;
@@ -1467,7 +1666,7 @@ let editingAnnouncementId=null;
 
 function announcementPasswordReady(messageId){
   if($("password").value)return true;
-  msg(messageId,"Enter the Admin Password in the Login section first.","error");
+  msg(messageId,"Log in as admin first.","error");
   return false;
 }
 function announcementDisplayStatus(a){
@@ -2110,8 +2309,7 @@ const addGenres=makePicker("addGenrePicker",TAX.genre);
 const addCats=makePicker("addCategoryPicker",TAX.category);
 const editGenres=makePicker("editGenrePicker",TAX.genre);
 const editCats=makePicker("editCategoryPicker",TAX.category);
-loadTaxonomy(TAX.genre);
-loadTaxonomy(TAX.category);
+/* Taxonomy + catalog load after login (see unlockPanel). */
 
 /* ===== Phase 2: duplicate warning + TMDB auto-fill (front-end only) ===== */
 const TMDB_KEY_STORAGE="kaiflixTmdbApiKey";
@@ -2195,6 +2393,10 @@ function refreshTmdbKeyUi(note){
   $("tmdbKeyMsg").className="hint"+(saved&&!note?" ok":"");
 }
 $("tmdbKeySave").addEventListener("click",()=>{
+  if(!adminUnlocked){
+    refreshTmdbKeyUi("Log in as admin first, then save the TMDB API key.");
+    return;
+  }
   const value=$("tmdbKey").value.trim();
   if(!value){
     refreshTmdbKeyUi("Paste your TMDB API key first, then press Save Key.");
@@ -2209,6 +2411,10 @@ $("tmdbKeySave").addEventListener("click",()=>{
   refreshTmdbKeyUi();
 });
 $("tmdbKeyClear").addEventListener("click",()=>{
+  if(!adminUnlocked){
+    refreshTmdbKeyUi("Log in as admin first, then clear the TMDB API key.");
+    return;
+  }
   try{localStorage.removeItem(TMDB_KEY_STORAGE);}catch{}
   $("tmdbKey").value="";
   refreshTmdbKeyUi("Key removed from this browser. Stored only in this browser. Get a free key at themoviedb.org → Settings → API.");
@@ -2250,6 +2456,10 @@ function tmdbResultYear(result,isMovie){
   return date?String(date).slice(0,4):"";
 }
 async function fetchFromTmdb(cfg){
+  if(!adminUnlocked){
+    msg(cfg.msgId,"Log in as admin first, then fetch from TMDB.","error");
+    return;
+  }
   const button=$(cfg.buttonId);
   const titleValue=$(cfg.titleId).value.trim();
   const yearValue=$(cfg.yearId).value.trim();
@@ -2296,7 +2506,7 @@ async function fetchFromTmdb(cfg){
       return s;
     };
     const best=results.slice().sort((a,b)=>score(b)-score(a))[0];
-    const detail=await tmdbGet((isMovie?"/movie/":"/tv/")+best.id,{},key);
+    const detail=await tmdbGet((isMovie?"/movie/":"/tv/")+best.id,{append_to_response:"credits,videos"},key);
 
     const matchedName=isMovie?(detail.title||best.title):(detail.name||best.name);
     const matchedYear=tmdbResultYear(detail,isMovie)||tmdbResultYear(best,isMovie);
@@ -2319,6 +2529,49 @@ async function fetchFromTmdb(cfg){
       detail.overview?String(detail.overview).slice(0,2000):"");
     fillField(cfg.yearId,"year",matchedYear);
     if(filled.includes("year"))updateDupWarning(cfg.which);
+
+    /* Director / creator, runtime, language, trailer, cast (phase 3B).
+       Empty-only, like every other field. */
+    let directorName="";
+    if(isMovie){
+      const crew=detail.credits&&Array.isArray(detail.credits.crew)?detail.credits.crew:[];
+      directorName=crew.filter(c=>c&&c.job==="Director"&&c.name)
+        .map(c=>c.name).join(", ");
+    }else{
+      const creators=Array.isArray(detail.created_by)?detail.created_by:[];
+      directorName=creators.filter(c=>c&&c.name).map(c=>c.name).join(", ");
+    }
+    fillField(cfg.directorId,isMovie?"director":"creator",
+      directorName?directorName.slice(0,200):"");
+
+    const runtimeValue=isMovie
+      ? detail.runtime
+      : (Array.isArray(detail.episode_run_time)?detail.episode_run_time[0]:null);
+    fillField(cfg.runtimeId,"runtime",
+      Number.isInteger(runtimeValue)&&runtimeValue>=1&&runtimeValue<=1000
+        ? String(runtimeValue) : "");
+
+    const spoken=Array.isArray(detail.spoken_languages)?detail.spoken_languages:[];
+    const languageName=(spoken[0]&&(spoken[0].english_name||spoken[0].name))||"";
+    fillField(cfg.languageId,"language",
+      languageName?String(languageName).slice(0,60):"");
+
+    /* Trailer: official YouTube Trailer first, then any YouTube
+       trailer, then teaser. Cast: top 5 billed names. */
+    const videos=detail.videos&&Array.isArray(detail.videos.results)
+      ? detail.videos.results.filter(v=>v&&v.site==="YouTube"&&v.key) : [];
+    const trailerPick=
+      videos.find(v=>v.type==="Trailer"&&v.official) ||
+      videos.find(v=>v.type==="Trailer") ||
+      videos.find(v=>v.type==="Teaser"&&v.official) ||
+      videos.find(v=>v.type==="Teaser");
+    fillField(cfg.trailerId,"trailer",
+      trailerPick?"https://www.youtube.com/watch?v="+trailerPick.key:"");
+
+    const castNames=detail.credits&&Array.isArray(detail.credits.cast)
+      ? detail.credits.cast.filter(c=>c&&c.name).slice(0,5).map(c=>c.name) : [];
+    fillField(cfg.castId,"cast",
+      castNames.length?castNames.join(", ").slice(0,500):"");
 
     /* Genres: add matches to the picker, never remove existing picks,
        never create new genres. */
@@ -2363,17 +2616,19 @@ async function fetchFromTmdb(cfg){
 $("addTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
   which:"add",buttonId:"addTmdbFetch",titleId:"title",yearId:"year",
   categoryId:"category",posterId:"poster",backdropId:"backdrop",
-  descriptionId:"description",msgId:"addMessage",
+  descriptionId:"description",directorId:"director",runtimeId:"runtime",
+  languageId:"language",trailerId:"trailer",castId:"cast",msgId:"addMessage",
   picker:()=>addGenres,updatePreview:updateAddPreview
 }));
 $("editTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
   which:"edit",buttonId:"editTmdbFetch",titleId:"editTitle",yearId:"editYear",
   categoryId:"editCategory",posterId:"editPoster",backdropId:"editBackdrop",
-  descriptionId:"editDescription",msgId:"editMessage",
+  descriptionId:"editDescription",directorId:"editDirector",runtimeId:"editRuntime",
+  languageId:"editLanguage",trailerId:"editTrailer",castId:"editCast",msgId:"editMessage",
   picker:()=>editGenres,updatePreview:updateEditPreview
 }));
 
-loadTitles();
+/* Catalog loads after login (see unlockPanel). */
 </script>
 <script>
 /* ===== KaiFlix Admin — Liquid Glass additions (ADDITIVE ONLY) =====
@@ -2556,6 +2811,7 @@ loadTitles();
   }
 
   function renderDashboard(){
+    if(document.body.classList.contains("admin-locked"))return;
     var list=(typeof titles!=="undefined"&&Array.isArray(titles))?titles:[];
     if(statMovies)statMovies.textContent=fmt(list.filter(function(t){return t.category==="Movie";}).length);
     if(statSeries)statSeries.textContent=fmt(list.filter(function(t){return t.category==="TV Series";}).length);

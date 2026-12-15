@@ -33,6 +33,32 @@ function validUrl(value) {
   }
 }
 
+// Trailer links must be YouTube. Accepts watch, youtu.be, embed and
+// shorts URLs and normalizes them to https://www.youtube.com/watch?v=ID.
+// Returns null for empty, false for anything that is not a YouTube video.
+function youtubeTrailerUrl(value) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") return false;
+
+  let u;
+  try { u = new URL(value.trim()); } catch { return false; }
+  if (!["http:", "https:"].includes(u.protocol)) return false;
+
+  const host = u.hostname.toLowerCase().replace(/^(www\.|m\.)/, "");
+  let id = "";
+  if (host === "youtu.be") {
+    id = u.pathname.split("/").filter(Boolean)[0] || "";
+  } else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    if (u.pathname === "/watch") id = u.searchParams.get("v") || "";
+    else {
+      const m = u.pathname.match(/^\/(?:embed|shorts|live)\/([^/?#]+)/);
+      if (m) id = m[1];
+    }
+  }
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return false;
+  return "https://www.youtube.com/watch?v=" + id;
+}
+
 function isAdmin(request, env) {
   const saved = env.ADMIN_PASSWORD;
   const entered = request.headers.get("X-Admin-Password");
@@ -119,6 +145,85 @@ function validateTitle(body) {
     }
   }
 
+  // Director, runtime and language are optional detail-page metadata.
+  // Same rule as description: a missing key means "leave the saved value
+  // unchanged" when editing; null or empty clears it.
+  let director;
+
+  if (body.director !== undefined) {
+    if (body.director === null || body.director === "") {
+      director = null;
+    } else if (typeof body.director === "string") {
+      director = body.director.trim() || null;
+
+      if (director && director.length > 200) {
+        return { error: "Director must be at most 200 characters" };
+      }
+    } else {
+      return { error: "Invalid director" };
+    }
+  }
+
+  let language;
+
+  if (body.language !== undefined) {
+    if (body.language === null || body.language === "") {
+      language = null;
+    } else if (typeof body.language === "string") {
+      language = body.language.trim() || null;
+
+      if (language && language.length > 60) {
+        return { error: "Language must be at most 60 characters" };
+      }
+    } else {
+      return { error: "Invalid language" };
+    }
+  }
+
+  let runtime_minutes;
+
+  if (body.runtime_minutes !== undefined) {
+    if (body.runtime_minutes === null || body.runtime_minutes === "") {
+      runtime_minutes = null;
+    } else {
+      runtime_minutes = Number(body.runtime_minutes);
+
+      if (
+        !Number.isInteger(runtime_minutes) ||
+        runtime_minutes < 1 ||
+        runtime_minutes > 1000
+      ) {
+        return { error: "Runtime must be between 1 and 1000 minutes" };
+      }
+    }
+  }
+
+  let trailer_url;
+
+  if (body.trailer_url !== undefined) {
+    trailer_url = youtubeTrailerUrl(body.trailer_url);
+
+    if (trailer_url === false) {
+      return { error: "Trailer URL must be a valid YouTube link" };
+    }
+  }
+
+  let cast;
+
+  if (body.cast !== undefined) {
+    if (body.cast === null || body.cast === "") {
+      cast = null;
+    } else if (typeof body.cast === "string") {
+      cast = body.cast.trim() || null;
+
+      if (cast && cast.length > 500) {
+        return { error: "Cast must be at most 500 characters" };
+      }
+    } else {
+      return { error: "Invalid cast" };
+    }
+  }
+
   // Genres and custom categories are optional lists of ids.
   const genres = parseIdList(body.genre_ids, "Genres");
   if (genres.error) return { error: genres.error };
@@ -160,6 +265,11 @@ function validateTitle(body) {
       imdb_rating,
       description,
       backdrop_url,
+      director,
+      runtime_minutes,
+      language,
+      trailer_url,
+      cast,
       genre_ids: genres.ids,
       custom_category_ids: categories.ids,
     },
@@ -918,6 +1028,10 @@ export default {
       const isPublicRequestSubmit =
         path === "/api/requests" && request.method === "POST";
 
+      // Admin login check. Protected for every method, like announcements:
+      // the panel gate calls this to verify the entered password.
+      const isAdminVerifyRoute = path === "/api/admin/verify";
+
       // Announcement admin routes are protected for every method, including
       // GET. The only public announcement route is the active list below.
       const isAdminAnnouncementRoute =
@@ -929,7 +1043,7 @@ export default {
       if (
         !isPublicReportSubmit &&
         !isPublicRequestSubmit &&
-        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute)
+        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
@@ -940,6 +1054,16 @@ export default {
         }
       }
 
+
+      /* ---------- ADMIN LOGIN CHECK ---------- */
+
+      // ADMIN ONLY: password already checked above. Reveals nothing else.
+      if (isAdminVerifyRoute) {
+        if (request.method !== "GET") {
+          return json({ error: "Method not allowed" }, 405);
+        }
+        return privateJson({ success: true });
+      }
 
       /* ---------- ANNOUNCEMENTS ---------- */
 
@@ -1304,8 +1428,9 @@ export default {
         const result = await env.DB.prepare(
           `INSERT INTO titles
            (title, category, year, poster_url, watch_url,
-            download_url, quality, imdb_rating, description, backdrop_url)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            download_url, quality, imdb_rating, description, backdrop_url,
+            director, runtime_minutes, language, trailer_url, "cast")
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(
           t.title,
           t.category,
@@ -1316,7 +1441,12 @@ export default {
           t.quality,
           t.imdb_rating,
           t.description ?? null,
-          t.backdrop_url ?? null
+          t.backdrop_url ?? null,
+          t.director ?? null,
+          t.runtime_minutes ?? null,
+          t.language ?? null,
+          t.trailer_url ?? null,
+          t.cast ?? null
         ).run();
 
         await saveTaxonomyChoices(env.DB, result.meta.last_row_id, t, true);
@@ -1367,7 +1497,12 @@ export default {
                  watch_url = ?, download_url = ?, quality = ?,
                  imdb_rating = ?,
                  description = CASE WHEN ? = 1 THEN ? ELSE description END,
-                 backdrop_url = CASE WHEN ? = 1 THEN ? ELSE backdrop_url END
+                 backdrop_url = CASE WHEN ? = 1 THEN ? ELSE backdrop_url END,
+                 director = CASE WHEN ? = 1 THEN ? ELSE director END,
+                 runtime_minutes = CASE WHEN ? = 1 THEN ? ELSE runtime_minutes END,
+                 language = CASE WHEN ? = 1 THEN ? ELSE language END,
+                 trailer_url = CASE WHEN ? = 1 THEN ? ELSE trailer_url END,
+                 "cast" = CASE WHEN ? = 1 THEN ? ELSE "cast" END
              WHERE id = ?`
           ).bind(
             t.title,
@@ -1382,6 +1517,16 @@ export default {
             t.description ?? null,
             t.backdrop_url !== undefined ? 1 : 0,
             t.backdrop_url ?? null,
+            t.director !== undefined ? 1 : 0,
+            t.director ?? null,
+            t.runtime_minutes !== undefined ? 1 : 0,
+            t.runtime_minutes ?? null,
+            t.language !== undefined ? 1 : 0,
+            t.language ?? null,
+            t.trailer_url !== undefined ? 1 : 0,
+            t.trailer_url ?? null,
+            t.cast !== undefined ? 1 : 0,
+            t.cast ?? null,
             id
           ).run();
 
