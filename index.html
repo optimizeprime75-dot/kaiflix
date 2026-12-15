@@ -412,6 +412,36 @@ body::before,body::after{will-change:transform}
 @media(hover:none){
   .collection-card:hover{transform:none}
 }
+
+/* ===== FILTER + SORT BAR, WATCHLIST, MORE LIKE THIS ===== */
+.filter-bar{display:flex;gap:9px;flex-wrap:wrap;align-items:flex-end;margin:14px 0 4px}
+.filter-field{display:flex;flex-direction:column;gap:5px}
+.filter-field label{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+.filter-field select{max-width:190px;padding:10px 32px 10px 14px;border:1px solid rgba(255,255,255,.17);border-radius:999px;background:rgba(255,255,255,.07);color:#e3ecf8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;box-shadow:var(--lg-rim);outline:none;transition:border-color .25s,background .25s}
+.filter-field select:hover{border-color:rgba(255,227,160,.6);background:rgba(255,255,255,.12)}
+.filter-field select:focus-visible{border-color:rgba(255,227,160,.75);box-shadow:var(--lg-rim),0 0 0 3px rgba(232,189,104,.16)}
+.filter-field select option{background:#0d1a2b;color:#fff}
+.filter-clear{padding:10px 15px;border:1px solid rgba(255,255,255,.17);border-radius:999px;background:rgba(255,255,255,.07);color:#e3ecf8;cursor:pointer;font-size:12px;font-weight:800;box-shadow:var(--lg-rim);transition:border-color .25s,background .25s,color .25s,transform .25s}
+.filter-clear:hover{border-color:rgba(255,227,160,.6);background:rgba(255,255,255,.12);color:var(--gold-light);transform:translateY(-2px)}
+.filter-clear:focus-visible{outline:none;border-color:rgba(255,227,160,.75);box-shadow:var(--lg-rim),0 0 0 3px rgba(232,189,104,.16)}
+.watchlist-btn{position:absolute;top:6px;right:6px;z-index:3;display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(6,14,26,.72);color:#e6edf7;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:border-color .2s,background .2s,color .2s,transform .2s}
+.watchlist-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.watchlist-btn:hover{border-color:rgba(255,227,160,.75);color:var(--gold-light);transform:translateY(-1px)}
+.watchlist-btn:focus-visible{outline:none;border-color:rgba(255,227,160,.85);box-shadow:0 0 0 3px rgba(232,189,104,.25)}
+.watchlist-btn.active{color:#1a1405;background:linear-gradient(145deg,#ffeab4,#dfb15a);border-color:rgba(255,255,255,.55)}
+.watchlist-btn.active svg{fill:currentColor}
+.watchlist-detail-btn.active{color:#1a1405;background:linear-gradient(145deg,#ffeab4,#dfb15a);border-color:rgba(255,255,255,.55)}
+.watchlist-detail-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.watchlist-detail-btn.active svg{fill:currentColor}
+.watchlist-detail-btn:focus-visible{outline:none;box-shadow:var(--lg-rim),0 0 0 3px rgba(232,189,104,.25)}
+.detail-watchlist{margin:4px 0 14px}
+.more-like{margin-top:34px}
+@media(max-width:600px){
+  .filter-bar{gap:8px}
+  .filter-field{flex:1 1 calc(50% - 8px)}
+  .filter-field select{max-width:none;width:100%}
+  .filter-clear{flex:1 1 calc(50% - 8px)}
+}
 </style>
 </head>
 
@@ -464,6 +494,48 @@ body::before,body::after{will-change:transform}
       <button type="button" data-cat="Movie">Movies</button>
       <button type="button" data-cat="TV Series">TV Series</button>
       <button type="button" data-cat="Anime">Anime</button>
+    </div>
+
+    <div class="filter-bar" aria-label="Filter and sort titles">
+      <div class="filter-field">
+        <label for="genreFilter">Genre</label>
+        <select id="genreFilter">
+          <option value="">All Genres</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="yearFilter">Year</label>
+        <select id="yearFilter">
+          <option value="">All Years</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="ratingFilter">Rating</label>
+        <select id="ratingFilter">
+          <option value="">Any Rating</option>
+          <option value="6">6+ IMDb</option>
+          <option value="7">7+ IMDb</option>
+          <option value="8">8+ IMDb</option>
+          <option value="9">9+ IMDb</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="qualityFilter">Quality</label>
+        <select id="qualityFilter">
+          <option value="">All Qualities</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="sortSelect">Sort By</label>
+        <select id="sortSelect">
+          <option value="latest">Latest Added</option>
+          <option value="rating">Top Rated</option>
+          <option value="year-desc">Newest Year</option>
+          <option value="year-asc">Oldest Year</option>
+          <option value="az">A–Z</option>
+        </select>
+      </div>
+      <button type="button" class="filter-clear" id="clearFilters">Clear Filters</button>
     </div>
 
     <p id="status" role="status">Loading catalog...</p>
@@ -628,6 +700,12 @@ const detail = document.getElementById("detail");
 const detailContent = document.getElementById("detailContent");
 const detailStatus = document.getElementById("detailStatus");
 const breadcrumb = document.getElementById("breadcrumb");
+const genreFilter = document.getElementById("genreFilter");
+const yearFilter = document.getElementById("yearFilter");
+const ratingFilter = document.getElementById("ratingFilter");
+const qualityFilter = document.getElementById("qualityFilter");
+const sortSelect = document.getElementById("sortSelect");
+const clearFiltersBtn = document.getElementById("clearFilters");
 const hero = document.getElementById("hero");
 const carousel = document.getElementById("carousel");
 const heroInfo = document.getElementById("heroInfo");
@@ -661,6 +739,118 @@ function makeImdbRating(value, detailed = false) {
   text.textContent = "IMDb " + rating.toFixed(1) + "/10";
   badge.append(star, text);
   return badge;
+}
+
+/* WATCHLIST + RECENTLY VIEWED (saved in this browser only) */
+const WATCHLIST_KEY = "kaiflixWatchlist";
+const RECENTLY_VIEWED_KEY = "kaiflixRecentlyViewed";
+const BOOKMARK_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+  '<path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
+
+function readStoredIds(key) {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(key) || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return [...new Set(parsed.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))];
+  } catch (error) {
+    return [];
+  }
+}
+
+function writeStoredIds(key, ids) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(ids));
+  } catch (error) {
+    // Local Storage may be unavailable; the site must keep working either way.
+  }
+}
+
+function isInWatchlist(id) {
+  return readStoredIds(WATCHLIST_KEY).includes(Number(id));
+}
+
+function storedTitles(key) {
+  const byId = new Map(titles.map(t => [Number(t.id), t]));
+  return readStoredIds(key).map(id => byId.get(id)).filter(Boolean);
+}
+
+function updateWatchlistButtons() {
+  const saved = new Set(readStoredIds(WATCHLIST_KEY));
+  document.querySelectorAll("[data-watchlist-id]").forEach(btn => {
+    const active = saved.has(Number(btn.dataset.watchlistId));
+    const name = btn.dataset.watchlistName || "this title";
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+    btn.setAttribute("aria-label",
+      (active ? "Remove " : "Add ") + name + (active ? " from" : " to") + " watchlist");
+    btn.title = active ? "Remove from Watchlist" : "Add to Watchlist";
+    const label = btn.querySelector(".watchlist-label");
+    if (label) label.textContent = active ? "In Watchlist" : "Add to Watchlist";
+  });
+}
+
+function toggleWatchlist(t) {
+  const id = Number(t.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+
+  const ids = readStoredIds(WATCHLIST_KEY);
+  const next = ids.includes(id) ? ids.filter(item => item !== id) : [id, ...ids];
+  writeStoredIds(WATCHLIST_KEY, next);
+  updateWatchlistButtons();
+
+  // Refresh the catalog rows so the My Watchlist row appears/disappears at once.
+  // On a detail or collections page the catalog re-renders when it is shown again.
+  if (getComputedStyle(catalog).display !== "none" &&
+      getComputedStyle(detail).display === "none") {
+    const scrollY = window.scrollY;
+    const hadFocus = document.activeElement &&
+      document.activeElement.dataset &&
+      document.activeElement.dataset.watchlistId === String(id);
+    render();
+    window.scrollTo(0, scrollY);
+    if (hadFocus) {
+      const replacement = document.querySelector(
+        '[data-watchlist-id="' + id + '"]'
+      );
+      if (replacement) replacement.focus({preventScroll:true});
+    }
+  }
+}
+
+function makeWatchlistButton(t, detailStyle) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = detailStyle ? "hero-secondary watchlist-detail-btn" : "watchlist-btn";
+  btn.dataset.watchlistId = String(t.id);
+  btn.dataset.watchlistName = t.title || "this title";
+  btn.innerHTML = BOOKMARK_ICON +
+    (detailStyle ? '<span class="watchlist-label"></span>' : "");
+  btn.addEventListener("click", event => {
+    event.stopPropagation();
+    toggleWatchlist(t);
+  });
+  // Set the correct active state/label for this one button right away.
+  const active = isInWatchlist(t.id);
+  btn.classList.toggle("active", active);
+  btn.setAttribute("aria-pressed", String(active));
+  btn.setAttribute("aria-label",
+    (active ? "Remove " : "Add ") + (t.title || "this title") +
+    (active ? " from" : " to") + " watchlist");
+  btn.title = active ? "Remove from Watchlist" : "Add to Watchlist";
+  if (detailStyle) {
+    btn.querySelector(".watchlist-label").textContent =
+      active ? "In Watchlist" : "Add to Watchlist";
+  }
+  return btn;
+}
+
+function recordRecentlyViewed(id) {
+  const numericId = Number(id);
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) return;
+  const next = [numericId, ...readStoredIds(RECENTLY_VIEWED_KEY)
+    .filter(item => item !== numericId)].slice(0, 20);
+  writeStoredIds(RECENTLY_VIEWED_KEY, next);
 }
 
 async function api(path) {
@@ -1080,6 +1270,8 @@ function makeCard(t) {
     poster.appendChild(rating);
   }
 
+  poster.appendChild(makeWatchlistButton(t, false));
+
   const info = document.createElement("div");
   info.className = "info";
 
@@ -1143,33 +1335,196 @@ function addRow(label, list, seeAllCategory) {
   rowsEl.appendChild(section);
 }
 
+function taxonomyNames(list) {
+  return (Array.isArray(list) ? list : [])
+    .map(item => String((item && item.name) || "").trim())
+    .filter(Boolean);
+}
+
+// The catalog list endpoint does not include each title's genres/collections
+// (only the detail endpoint does), so build title -> names maps from the
+// existing genre/collection endpoints. Used by the genre filter, search
+// and More Like This. Failures degrade quietly: those extras just stay empty.
+const titleGenreNames = new Map();
+const titleCollectionNames = new Map();
+let taxonomyLoadPromise = null;
+
+function addTaxonomyName(map, titleId, name) {
+  const id = Number(titleId);
+  if (!Number.isSafeInteger(id) || id <= 0 || !name) return;
+  if (!map.has(id)) map.set(id, new Set());
+  map.get(id).add(name);
+}
+
+function genreNamesFor(t) {
+  return [...new Set([
+    ...taxonomyNames(t.genres),
+    ...(titleGenreNames.get(Number(t.id)) || [])
+  ])];
+}
+
+function collectionNamesFor(t) {
+  return [...new Set([
+    ...taxonomyNames(t.custom_categories),
+    ...(titleCollectionNames.get(Number(t.id)) || [])
+  ])];
+}
+
+async function loadTaxonomyMaps() {
+  try {
+    const genreData = await api("/api/genres");
+    const genres = getRows(genreData, "genres")
+      .filter(g => g && validCollectionId(g.id) && String(g.name || "").trim());
+    await Promise.all(genres.map(async genre => {
+      try {
+        const data = await api("/api/genres/" + encodeURIComponent(genre.id) + "/titles");
+        getRows(data, "titles").forEach(row =>
+          addTaxonomyName(titleGenreNames, row && row.id, String(genre.name).trim()));
+      } catch (error) {
+        console.warn("KaiFlix genre titles could not be loaded.", genre.id, error);
+      }
+    }));
+  } catch (error) {
+    console.warn("KaiFlix genres could not be loaded.", error);
+  }
+
+  try {
+    const collections = await fetchCollections();
+    await Promise.all(collections.map(async collection => {
+      try {
+        const members = await fetchCollectionTitles(collection.id);
+        members.forEach(member =>
+          addTaxonomyName(titleCollectionNames, member.id, collection.name));
+      } catch (error) {
+        console.warn("KaiFlix collection titles could not be loaded.", collection.id, error);
+      }
+    }));
+  } catch (error) {
+    console.warn("KaiFlix collections could not be loaded.", error);
+  }
+
+  populateFilterOptions();
+  render();
+}
+
+function ensureTaxonomyLoaded() {
+  if (!taxonomyLoadPromise) taxonomyLoadPromise = loadTaxonomyMaps();
+  return taxonomyLoadPromise;
+}
+
+function fillSelect(select, allLabel, values) {
+  const previous = select.value;
+  select.replaceChildren();
+
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = allLabel;
+  select.appendChild(all);
+
+  values.forEach(value => {
+    const option = document.createElement("option");
+    option.value = String(value);
+    option.textContent = String(value);
+    select.appendChild(option);
+  });
+
+  select.value = values.map(String).includes(previous) ? previous : "";
+}
+
+// Builds the Genre / Year / Quality choices from the loaded catalog,
+// keeping any choice the visitor already made.
+function populateFilterOptions() {
+  const byName = (a, b) => a.localeCompare(b, undefined, {sensitivity:"base"});
+
+  const genres = [...new Set(titles.flatMap(t => genreNamesFor(t)))].sort(byName);
+  const years = [...new Set(titles
+    .map(t => Number(t.year))
+    .filter(year => Number.isInteger(year) && year > 0))]
+    .sort((a, b) => b - a);
+  const qualities = [...new Set(titles
+    .map(t => String(t.quality || "").trim())
+    .filter(Boolean))].sort(byName);
+
+  fillSelect(genreFilter, "All Genres", genres);
+  fillSelect(yearFilter, "All Years", years);
+  fillSelect(qualityFilter, "All Qualities", qualities);
+}
+
+function sortTitles(list, sortBy) {
+  const ratingOf = t => validImdbRating(t.imdb_rating);
+  const yearOf = t => {
+    const year = Number(t.year);
+    return Number.isInteger(year) && year > 0 ? year : null;
+  };
+  const byTitle = (a, b) => String(a.title || "").localeCompare(
+    String(b.title || ""), undefined, {sensitivity:"base"});
+
+  return [...list].sort((a, b) => {
+    if (sortBy === "rating") {
+      const difference = (ratingOf(b) ?? -1) - (ratingOf(a) ?? -1);
+      return difference || byTitle(a, b);
+    }
+    if (sortBy === "year-desc" || sortBy === "year-asc") {
+      const yearA = yearOf(a);
+      const yearB = yearOf(b);
+      if (yearA === null && yearB === null) return byTitle(a, b);
+      if (yearA === null) return 1;
+      if (yearB === null) return -1;
+      return (sortBy === "year-desc" ? yearB - yearA : yearA - yearB) || byTitle(a, b);
+    }
+    if (sortBy === "az") return byTitle(a, b);
+    return 0;
+  });
+}
+
 function render() {
   const q = search.value.toLowerCase().trim();
+  const genre = genreFilter.value;
+  const year = yearFilter.value;
+  const minRating = ratingFilter.value ? Number(ratingFilter.value) : null;
+  const quality = qualityFilter.value;
+  const sortBy = sortSelect.value;
 
-  const items = titles.filter(t => {
-    const matchesCategory = category === "All" || t.category === category;
+  const filtered = titles.filter(t => {
+    if (category !== "All" && t.category !== category) return false;
+    if (genre && !genreNamesFor(t).includes(genre)) return false;
+    if (year && String(t.year ?? "") !== year) return false;
+    if (quality && String(t.quality || "").trim() !== quality) return false;
+
     const rating = validImdbRating(t.imdb_rating);
+    if (minRating !== null && (rating === null || rating < minRating)) return false;
 
+    if (!q) return true;
     const searchable = [
       t.title,
       t.category,
       t.year,
       t.quality,
-      rating === null ? "" : rating.toFixed(1)
-    ].some(value => String(value ?? "").toLowerCase().includes(q));
-
-    return matchesCategory && searchable;
+      rating === null ? "" : rating.toFixed(1),
+      ...genreNamesFor(t),
+      ...collectionNamesFor(t)
+    ];
+    return searchable.some(value => String(value ?? "").toLowerCase().includes(q));
   });
+
+  const items = sortBy === "latest" ? filtered : sortTitles(filtered, sortBy);
 
   rowsEl.replaceChildren();
   grid.replaceChildren();
 
-  const browsing = category === "All" && !q;
+  const browsing = category === "All" && !q && !genre && !year &&
+    minRating === null && !quality && sortBy === "latest";
   rowsEl.classList.toggle("hidden", !browsing);
   grid.classList.toggle("hidden", browsing);
 
   if (browsing) {
+    addRow("My Watchlist", storedTitles(WATCHLIST_KEY), "");
+    addRow("Recently Viewed", storedTitles(RECENTLY_VIEWED_KEY), "");
     addRow("Latest Added", titles.slice(0, 15), "");
+    addRow("Top Rated",
+      sortTitles(titles.filter(t => validImdbRating(t.imdb_rating) !== null), "rating")
+        .slice(0, 20),
+      "");
     addRow("Movies", titles.filter(t => t.category === "Movie"), "Movie");
     addRow("TV Series", titles.filter(t => t.category === "TV Series"), "TV Series");
     addRow("Anime", titles.filter(t => t.category === "Anime"), "Anime");
@@ -1184,6 +1539,20 @@ function render() {
   if (!titles.length) status.textContent = "No titles in the catalog yet.";
   else status.textContent = items.length + " title(s) shown";
 }
+
+[genreFilter, yearFilter, ratingFilter, qualityFilter, sortSelect].forEach(select => {
+  select.addEventListener("change", render);
+});
+
+clearFiltersBtn.addEventListener("click", () => {
+  search.value = "";
+  genreFilter.value = "";
+  yearFilter.value = "";
+  ratingFilter.value = "";
+  qualityFilter.value = "";
+  sortSelect.value = "latest";
+  setCategory("All");
+});
 
 /* HERO CAROUSEL */
 let featured = [];
@@ -1787,6 +2156,70 @@ function makeTaxonomyChips(t) {
   return wrap;
 }
 
+// "More Like This": other titles sharing genre(s) or collection(s),
+// best matches first. Hidden when nothing matches.
+function makeMoreLikeThis(t) {
+  const genres = new Set(genreNamesFor(t));
+  const collections = new Set(collectionNamesFor(t));
+  if (!genres.size && !collections.size) return null;
+
+  const matches = titles
+    .filter(other => Number(other.id) !== Number(t.id))
+    .map(other => ({
+      title: other,
+      shared:
+        genreNamesFor(other).filter(name => genres.has(name)).length +
+        collectionNamesFor(other).filter(name => collections.has(name)).length
+    }))
+    .filter(match => match.shared > 0)
+    .sort((a, b) =>
+      b.shared - a.shared ||
+      (validImdbRating(b.title.imdb_rating) ?? -1) -
+        (validImdbRating(a.title.imdb_rating) ?? -1) ||
+      String(a.title.title || "").localeCompare(
+        String(b.title.title || ""), undefined, {sensitivity:"base"}))
+    .slice(0, 12)
+    .map(match => match.title);
+
+  if (!matches.length) return null;
+
+  const section = document.createElement("section");
+  section.className = "row-section more-like";
+
+  const head = document.createElement("div");
+  head.className = "row-head";
+  const heading = document.createElement("h2");
+  heading.textContent = "More Like This";
+  head.appendChild(heading);
+
+  const row = document.createElement("div");
+  row.className = "row";
+  const fragment = document.createDocumentFragment();
+  matches.forEach(match => fragment.appendChild(makeCard(match)));
+  row.appendChild(fragment);
+
+  section.append(head, row);
+  return section;
+}
+
+// Adds More Like This under a detail page. On a direct /title/ID visit the
+// catalog may still be loading, so wait for it before deciding there is none.
+function appendMoreLikeThis(t) {
+  const section = makeMoreLikeThis(t);
+  if (section) {
+    detailContent.appendChild(section);
+    return;
+  }
+
+  Promise.all([ensureTitlesLoaded(), ensureTaxonomyLoaded()]).then(() => {
+    if (!detailContent.isConnected || detail.style.display === "none") return;
+    if (document.title !== pageTitleFor(t)) return;
+    if (detailContent.querySelector(".more-like")) return;
+    const lateSection = makeMoreLikeThis(t);
+    if (lateSection) detailContent.appendChild(lateSection);
+  }).catch(() => {});
+}
+
 function renderMovieDetails(t) {
   window.scrollTo({top: 0, left: 0, behavior: "auto"});
   setReportContext(t.category, t.title);
@@ -1887,17 +2320,17 @@ function renderMovieDetails(t) {
   const watch = safeUrl(t.watch_url);
   const download = safeUrl(t.download_url);
 
-  if (watch || download) {
-    const actions = document.createElement("div");
-    actions.className = "movie-actions";
-    if (watch) actions.appendChild(makeLink(watch, "▶ Watch Now", "hero-primary"));
-    if (download) actions.appendChild(makeLink(download, "↓ Download", "hero-secondary"));
-    info.appendChild(actions);
-  }
+  const actions = document.createElement("div");
+  actions.className = "movie-actions";
+  if (watch) actions.appendChild(makeLink(watch, "▶ Watch Now", "hero-primary"));
+  if (download) actions.appendChild(makeLink(download, "↓ Download", "hero-secondary"));
+  actions.appendChild(makeWatchlistButton(t, true));
+  info.appendChild(actions);
 
   content.appendChild(info);
   page.appendChild(content);
   detailContent.appendChild(page);
+  appendMoreLikeThis(t);
 }
 
 async function openTitle(id) {
@@ -1925,6 +2358,8 @@ async function openTitle(id) {
       throw new Error("Unexpected title response from " + API_BASE_URL +
         ". Open /api/titles/" + encodeURIComponent(id) + " and check the JSON.");
     }
+
+    recordRecentlyViewed(t.id);
 
     if (t.category === "Movie") {
       detailStatus.textContent = "";
@@ -1985,6 +2420,11 @@ async function openTitle(id) {
     const taxChips = makeTaxonomyChips(t);
     if (taxChips) description.appendChild(taxChips);
 
+    const watchlistWrap = document.createElement("div");
+    watchlistWrap.className = "detail-watchlist";
+    watchlistWrap.appendChild(makeWatchlistButton(t, true));
+    description.appendChild(watchlistWrap);
+
     const intro = document.createElement("p");
     intro.textContent = "Choose a season below to explore episodes and their available Watch and Download links.";
     description.appendChild(intro);
@@ -2037,6 +2477,8 @@ async function openTitle(id) {
 
       detailContent.appendChild(seasonList);
     }
+
+    appendMoreLikeThis(t);
   } catch (error) {
     if (token !== routeToken) return;
 
@@ -2229,7 +2671,9 @@ async function loadTitles() {
     carousel.replaceChildren();
     heroInfo.replaceChildren();
     buildHero();
+    populateFilterOptions();
     render();
+    ensureTaxonomyLoaded();
   } catch (error) {
     clearSkeleton();
     status.textContent = "Could not load catalog: " +
