@@ -178,6 +178,9 @@ h2{margin:0;font-size:clamp(22px,3vw,28px);letter-spacing:-.5px}
 .report-msg{margin-top:12px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 .report-msg.ok{color:#4ade80}
 .report-msg.error{color:#f87171}
+.request-fab{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+.request-existing{margin-top:12px;padding:12px;border:1px solid rgba(232,189,104,.35);border-radius:10px;background:rgba(232,189,104,.08);color:#f0dfbc;font-size:13px;line-height:1.6}
+.request-existing button{display:inline-block;margin-top:8px;padding:9px 14px;border:0;border-radius:8px;background:linear-gradient(110deg,var(--gold-dark),var(--gold-light));color:#15120b;font-size:13px;font-weight:900;cursor:pointer}
 body.modal-open{overflow:hidden}
 
 /* ANNOUNCEMENT MODAL */
@@ -615,6 +618,44 @@ body::before,body::after{will-change:transform}
   </div>
 </div>
 <!-- END REPORT A PROBLEM -->
+<!-- REQUEST A TITLE -->
+<button type="button" class="report-fab request-fab" id="requestFab" aria-haspopup="dialog">✦ Request a Title</button>
+
+<div class="report-modal hidden" id="requestModal" role="dialog" aria-modal="true" aria-labelledby="requestHeading">
+  <div class="report-box">
+    <button type="button" class="report-close" id="requestClose" aria-label="Close request form">✕</button>
+    <h2 id="requestHeading">Request a Title</h2>
+    <p class="report-hint">Want a movie, series or anime on KaiFlix? Tell us and we will try to add it.</p>
+
+    <form id="requestForm" novalidate>
+      <label for="qName">Title Name *</label>
+      <input id="qName" type="text" maxlength="200" placeholder="Movie, series or anime name" autocomplete="off">
+
+      <label for="qType">Content Type *</label>
+      <select id="qType">
+        <option value="">Select content type</option>
+        <option>Movie</option>
+        <option>TV Series</option>
+        <option>Anime</option>
+      </select>
+
+      <label for="qYear">Release Year (optional)</label>
+      <input id="qYear" type="number" min="1888" max="2200" placeholder="e.g. 2026">
+
+      <label for="qNote">Note (optional)</label>
+      <textarea id="qNote" maxlength="500" rows="3" placeholder="Anything else we should know?"></textarea>
+      <div class="report-count" id="qCount">0 / 500</div>
+
+      <input class="report-hp" id="qWebsite" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+      <div class="request-existing hidden" id="qExisting"></div>
+
+      <button type="submit" class="report-submit" id="qSubmit">Submit Request</button>
+      <div class="report-msg" id="qMsg" role="status"></div>
+    </form>
+  </div>
+</div>
+<!-- END REQUEST A TITLE -->
 <!-- ANNOUNCEMENT MODAL -->
 <div class="report-modal announcement-modal hidden" id="announcementModal" role="dialog" aria-modal="true" aria-labelledby="announcementTitle" aria-describedby="announcementMessage">
   <div class="report-box announcement-box">
@@ -1869,6 +1910,151 @@ document.addEventListener("keydown", event => {
 });
 rDesc.addEventListener("input", updateReportCount);
 reportForm.addEventListener("submit", submitReport);
+
+/* REQUEST A TITLE */
+const requestFab = document.getElementById("requestFab");
+const requestModal = document.getElementById("requestModal");
+const requestForm = document.getElementById("requestForm");
+const qName = document.getElementById("qName");
+const qType = document.getElementById("qType");
+const qYear = document.getElementById("qYear");
+const qNote = document.getElementById("qNote");
+const qWebsite = document.getElementById("qWebsite");
+const qCount = document.getElementById("qCount");
+const qSubmit = document.getElementById("qSubmit");
+const qMsg = document.getElementById("qMsg");
+const qExisting = document.getElementById("qExisting");
+
+let requestCloseTimer = null;
+
+function setRequestMessage(text, kind) {
+  qMsg.textContent = text || "";
+  qMsg.className = "report-msg" + (kind ? " " + kind : "");
+}
+
+function updateRequestCount() {
+  qCount.textContent = qNote.value.length + " / 500";
+}
+
+function normalizeRequestTitle(value) {
+  return String(value || "").toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findExistingTitle(name, year) {
+  const wanted = normalizeRequestTitle(name);
+  if (!wanted || !Array.isArray(titles)) return null;
+  return titles.find(t => {
+    if (normalizeRequestTitle(t.title) !== wanted) return false;
+    if (!year) return true;
+    return String(t.year || "") === String(year);
+  }) || null;
+}
+
+function openRequest() {
+  clearTimeout(requestCloseTimer);
+  qName.value = "";
+  qType.value = "";
+  qYear.value = "";
+  qNote.value = "";
+  qWebsite.value = "";
+  qSubmit.disabled = false;
+  qExisting.classList.add("hidden");
+  qExisting.replaceChildren();
+  setRequestMessage("");
+  updateRequestCount();
+  requestModal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  qName.focus();
+}
+
+function closeRequest() {
+  clearTimeout(requestCloseTimer);
+  requestModal.classList.add("hidden");
+  document.body.classList.remove("modal-open");
+  requestFab.focus();
+}
+
+async function submitRequest(event) {
+  event.preventDefault();
+
+  const body = {
+    title: qName.value.trim(),
+    category: qType.value,
+    year: qYear.value.trim() === "" ? null : Number(qYear.value),
+    note: qNote.value.trim() || null,
+    website: qWebsite.value
+  };
+
+  if (!body.title) return setRequestMessage("Please enter the title name.", "error");
+  if (!body.category) return setRequestMessage("Please choose the content type.", "error");
+  if (body.year !== null && (!Number.isInteger(body.year) || body.year < 1888 || body.year > 2200)) {
+    return setRequestMessage("Please enter a valid release year.", "error");
+  }
+
+  const existing = findExistingTitle(body.title, body.year);
+  if (existing) {
+    qExisting.replaceChildren();
+    const text = document.createElement("div");
+    text.textContent = "Already on KaiFlix: " + existing.title +
+      (existing.year ? " (" + existing.year + ")" : "");
+    const view = document.createElement("button");
+    view.type = "button";
+    view.textContent = "View Title";
+    view.addEventListener("click", () => {
+      closeRequest();
+      openSeriesPage(existing);
+    });
+    qExisting.append(text, view);
+    qExisting.classList.remove("hidden");
+    setRequestMessage("");
+    return;
+  }
+  qExisting.classList.add("hidden");
+
+  qSubmit.disabled = true;
+  setRequestMessage("Submitting your request...");
+
+  try {
+    const response = await fetch(new URL("/api/requests", API_BASE_URL).href, {
+      method: "POST",
+      headers: {"Content-Type":"application/json", "Accept":"application/json"},
+      body: JSON.stringify(body)
+    });
+
+    let data = {};
+    try { data = await response.json(); } catch (error) {}
+
+    if (!response.ok) {
+      throw new Error(data.error || "Could not submit your request (error " + response.status + "). Please try again.");
+    }
+
+    setRequestMessage("Thank you! Your request has been submitted.", "ok");
+    requestCloseTimer = setTimeout(closeRequest, 2600);
+  } catch (error) {
+    const networkProblem = error instanceof TypeError;
+    setRequestMessage(
+      networkProblem
+        ? "Could not submit your request. Please check your connection and try again."
+        : error.message,
+      "error"
+    );
+    qSubmit.disabled = false;
+  }
+}
+
+requestFab.addEventListener("click", openRequest);
+document.getElementById("requestClose").addEventListener("click", closeRequest);
+requestModal.addEventListener("click", event => {
+  if (event.target === requestModal) closeRequest();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !requestModal.classList.contains("hidden")) closeRequest();
+});
+qNote.addEventListener("input", updateRequestCount);
+requestForm.addEventListener("submit", submitRequest);
 
 
 /* ANNOUNCEMENT MODAL */

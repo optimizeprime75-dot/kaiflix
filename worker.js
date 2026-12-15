@@ -286,6 +286,68 @@ function validateReport(body) {
   };
 }
 
+/* ============================================================
+   REQUEST A TITLE SYSTEM
+   - Visitors may only SUBMIT requests (POST /api/requests).
+   - Reading, updating and deleting requests needs the Admin Password.
+   ============================================================ */
+
+const REQUEST_CATEGORIES = ["Movie", "TV Series", "Anime"];
+
+const REQUEST_STATUSES = ["Pending", "Added", "Rejected"];
+
+// Spam limits (same values as visitor reports).
+const REQUEST_MAX_PER_IP_PER_HOUR = 5;
+const REQUEST_MAX_TOTAL_PER_HOUR = 100;
+
+function validateRequest(body) {
+  // Hidden "website" field: real visitors never fill it, bots often do.
+  if (typeof body.website === "string" && body.website.trim() !== "") {
+    return { spam: true };
+  }
+
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+
+  if (!title || title.length > 200) {
+    return {
+      error: "Title is required and must be at most 200 characters",
+    };
+  }
+
+  const category =
+    typeof body.category === "string" ? body.category.trim() : "";
+
+  if (!REQUEST_CATEGORIES.includes(category)) {
+    return { error: "Please choose a valid content type" };
+  }
+
+  let year = null;
+
+  if (body.year !== undefined && body.year !== null && body.year !== "") {
+    year = Number(body.year);
+
+    if (!Number.isInteger(year) || year < 1888 || year > 2200) {
+      return { error: "Invalid release year" };
+    }
+  }
+
+  let note = null;
+
+  if (body.note !== undefined && body.note !== null && body.note !== "") {
+    if (typeof body.note !== "string") {
+      return { error: "Invalid note" };
+    }
+
+    note = body.note.trim() || null;
+
+    if (note && note.length > 500) {
+      return { error: "Note must be at most 500 characters" };
+    }
+  }
+
+  return { value: { title, category, year, note } };
+}
+
 // Stores only a one-way hash of the visitor IP, never the IP itself.
 async function hashVisitor(request) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -850,6 +912,12 @@ export default {
       const isPublicReportSubmit =
         path === "/api/reports" && request.method === "POST";
 
+      // Request routes. The ONLY public request action is submitting one.
+      const isRequestsRoute =
+        path === "/api/requests" || /^\/api\/requests\/\d+$/.test(path);
+      const isPublicRequestSubmit =
+        path === "/api/requests" && request.method === "POST";
+
       // Announcement admin routes are protected for every method, including
       // GET. The only public announcement route is the active list below.
       const isAdminAnnouncementRoute =
@@ -860,7 +928,8 @@ export default {
 
       if (
         !isPublicReportSubmit &&
-        (isWrite || isReportsRoute || isAdminAnnouncementRoute)
+        !isPublicRequestSubmit &&
+        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
@@ -1965,6 +2034,161 @@ export default {
             success: true,
             id,
             message: "Report deleted successfully",
+          });
+        }
+      }
+
+      /* ---------- TITLE REQUESTS ---------- */
+
+      // PUBLIC: visitors may submit a title request.
+      if (path === "/api/requests" && request.method === "POST") {
+        const declaredSize = Number(request.headers.get("Content-Length") || 0);
+
+        if (declaredSize > 10000) {
+          return json({ error: "Request is too large" }, 413);
+        }
+
+        const parsed = await readBody(request);
+        if (parsed.error) return json({ error: parsed.error }, 400);
+
+        const checked = validateRequest(parsed.body);
+
+        // Bots that fill the hidden field get a normal-looking reply,
+        // but nothing is saved.
+        if (checked.spam) {
+          return json({
+            success: true,
+            message: "Request submitted successfully",
+          }, 201);
+        }
+
+        if (checked.error) return json({ error: checked.error }, 400);
+
+        const r = checked.value;
+        const visitor = await hashVisitor(request);
+
+        const perVisitor = await env.DB.prepare(
+          `SELECT COUNT(*) AS total FROM requests
+           WHERE ip_hash = ? AND created_at >= datetime('now', '-1 hour')`
+        ).bind(visitor).first();
+
+        if (perVisitor && perVisitor.total >= REQUEST_MAX_PER_IP_PER_HOUR) {
+          return json({
+            error: "Too many requests. Please try again later.",
+          }, 429);
+        }
+
+        const overall = await env.DB.prepare(
+          `SELECT COUNT(*) AS total FROM requests
+           WHERE created_at >= datetime('now', '-1 hour')`
+        ).first();
+
+        if (overall && overall.total >= REQUEST_MAX_TOTAL_PER_HOUR) {
+          return json({
+            error: "Too many requests right now. Please try again later.",
+          }, 429);
+        }
+
+        const repeated = await env.DB.prepare(
+          `SELECT id FROM requests
+           WHERE ip_hash = ?
+             AND lower(title) = lower(?)
+             AND created_at >= datetime('now', '-1 day')
+           LIMIT 1`
+        ).bind(visitor, r.title).first();
+
+        if (repeated) {
+          return json({
+            error: "You already requested this title. Thank you!",
+          }, 429);
+        }
+
+        await env.DB.prepare(
+          `INSERT INTO requests
+           (title, category, year, note, status, ip_hash)
+           VALUES (?, ?, ?, ?, 'Pending', ?)`
+        ).bind(r.title, r.category, r.year, r.note, visitor).run();
+
+        return json({
+          success: true,
+          message: "Request submitted successfully",
+        }, 201);
+      }
+
+      // ADMIN ONLY (password already checked above): list requests.
+      if (path === "/api/requests" && request.method === "GET") {
+        const where = [];
+        const values = [];
+
+        const statusFilter = url.searchParams.get("status");
+
+        if (statusFilter && REQUEST_STATUSES.includes(statusFilter)) {
+          where.push("status = ?");
+          values.push(statusFilter);
+        }
+
+        const result = await env.DB.prepare(
+          `SELECT id, title, category, year, note, status, created_at
+           FROM requests
+           ${where.length ? "WHERE " + where.join(" AND ") : ""}
+           ORDER BY created_at DESC, id DESC
+           LIMIT 500`
+        ).bind(...values).all();
+
+        return privateJson(result.results);
+      }
+
+      // ADMIN ONLY: change status or delete one request.
+      match = path.match(/^\/api\/requests\/(\d+)$/);
+
+      if (match) {
+        const id = validPositiveInteger(match[1]);
+        if (!id) return json({ error: "Invalid request ID" }, 400);
+
+        if (request.method === "PUT") {
+          const parsed = await readBody(request);
+          if (parsed.error) return json({ error: parsed.error }, 400);
+
+          const status =
+            typeof parsed.body.status === "string"
+              ? parsed.body.status.trim()
+              : "";
+
+          if (!REQUEST_STATUSES.includes(status)) {
+            return json({
+              error: "Status must be Pending, Added or Rejected",
+            }, 400);
+          }
+
+          if (!(await exists(env.DB, "requests", id))) {
+            return json({ error: "Request not found" }, 404);
+          }
+
+          await env.DB.prepare(
+            "UPDATE requests SET status = ? WHERE id = ?"
+          ).bind(status, id).run();
+
+          return privateJson({
+            success: true,
+            id,
+            status,
+            message: "Request status updated successfully",
+          });
+        }
+
+        if (request.method === "DELETE") {
+          if (!(await exists(env.DB, "requests", id))) {
+            return json({ error: "Request not found" }, 404);
+          }
+
+          await env.DB.prepare(
+            "DELETE FROM requests WHERE id = ?"
+          ).bind(id).run();
+
+          return privateJson({
+            success: true,
+            id,
+            message: "Request deleted successfully",
           });
         }
       }

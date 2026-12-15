@@ -135,6 +135,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 .status-Reviewing{color:#38bdf8;background:rgba(56,189,248,.08)}
 .status-Fixed{color:#4ade80;background:rgba(74,222,128,.08)}
 .status-Rejected{color:#f87171;background:rgba(248,113,113,.08)}
+.status-Added{color:#4ade80;background:rgba(74,222,128,.08)}
 .report-desc{margin:10px 0 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(5,8,15,.55);color:#e2e8f0;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .report-status-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-top:12px}
 .report-status-row label{margin:0}
@@ -224,6 +225,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a href="#genresPanel">🏷️ Genres</a>
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#reportsPanel">🚩 Reports</a>
+<a href="#requestsPanel">✦ Requests</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 <a href="#loginPanel">🔐 Login</a>
 </nav>
@@ -240,6 +242,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a href="#genresPanel">🏷️ Genres</a>
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#reportsPanel">🚩 Reports</a>
+<a href="#requestsPanel">✦ Requests</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 </nav>
 </header>
@@ -272,6 +275,7 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <a class="btn-link" href="#genresPanel">🏷️ Genres</a>
 <a class="btn-link" href="#categoriesPanel">🗂️ Categories</a>
 <a class="btn-link" href="#reportsPanel">🚩 Reports</a>
+<a class="btn-link" href="#requestsPanel">✦ Requests</a>
 <a class="btn-link" href="#announcementsPanel">📣 Announcements</a>
 </div>
 </div>
@@ -527,6 +531,27 @@ div.thumb{display:flex;align-items:center;justify-content:center;font-size:24px}
 <button id="loadReports" class="secondary full" type="button">🔄 Load Reports</button>
 <div id="reportsMessage" class="message hint">Enter the Admin Password above, then press Load Reports.</div>
 <div id="reportList"></div>
+</section>
+
+<section class="panel" id="requestsPanel" data-view="requests">
+<h2>✦ Title Requests</h2>
+<p class="hint">Titles visitors asked for. Requests can only be loaded with the Admin Password entered above.</p>
+
+<div class="grid">
+<div>
+<label for="requestStatusFilter">Status</label>
+<select id="requestStatusFilter">
+<option value="">All statuses</option>
+<option>Pending</option>
+<option>Added</option>
+<option>Rejected</option>
+</select>
+</div>
+</div>
+
+<button id="loadRequests" class="secondary full" type="button">🔄 Load Requests</button>
+<div id="requestsMessage" class="message hint">Enter the Admin Password above, then press Load Requests.</div>
+<div id="requestList"></div>
 </section>
 
 <section class="panel" id="announcementsPanel" data-view="announcements">
@@ -1286,6 +1311,154 @@ async function deleteReport(r){
 $("loadReports").addEventListener("click",loadReports);
 $("reportStatusFilter").addEventListener("change",()=>{if($("password").value)loadReports();});
 $("reportTypeFilter").addEventListener("change",()=>{if($("password").value)loadReports();});
+
+/* ===== Title Requests (password protected on the server) ===== */
+const REQUEST_STATUSES=["Pending","Added","Rejected"];
+let titleRequests=[];
+
+async function loadRequests(){
+  const opts=adminOptions("GET");
+  if(!opts)return;
+
+  const params=new URLSearchParams();
+  if($("requestStatusFilter").value)params.set("status",$("requestStatusFilter").value);
+  const query=params.toString();
+
+  $("loadRequests").disabled=true;
+  msg("requestsMessage","Loading requests...","info");
+
+  try{
+    const data=await api("/requests"+(query?"?"+query:""),opts);
+    titleRequests=Array.isArray(data)?data:[];
+    renderRequests();
+    msg("requestsMessage","Requests shown: "+titleRequests.length,"info");
+  }catch(e){
+    titleRequests=[];
+    $("requestList").replaceChildren();
+    msg("requestsMessage",e.message,"error");
+  }finally{
+    $("loadRequests").disabled=false;
+  }
+}
+function renderRequests(){
+  const list=$("requestList");
+  list.replaceChildren();
+
+  if(!titleRequests.length){
+    const p=document.createElement("p");
+    p.className="hint";
+    p.textContent="No requests found.";
+    list.append(p);
+    return;
+  }
+
+  titleRequests.forEach(r=>{
+    const c=document.createElement("article");
+    c.className="card";
+
+    const head=document.createElement("div");
+    head.className="report-head";
+
+    const name=document.createElement("div");
+    name.className="report-name";
+    name.textContent="#"+r.id+" · "+(r.title||"Unknown title");
+
+    const pill=document.createElement("span");
+    pill.className="status-pill status-"+r.status;
+    pill.textContent=r.status;
+
+    head.append(name,pill);
+
+    const meta=document.createElement("p");
+    meta.className="meta";
+    meta.textContent=(r.category||"")+(r.year?" • "+r.year:"")+" • "+reportDate(r.created_at);
+
+    c.append(head,meta);
+
+    if(r.note){
+      const note=document.createElement("div");
+      note.className="report-desc";
+      note.textContent=r.note;
+      c.append(note);
+    }
+
+    const row=document.createElement("div");
+    row.className="report-status-row";
+
+    const label=document.createElement("label");
+    label.textContent="Status";
+    label.htmlFor="requestStatus"+r.id;
+
+    const select=document.createElement("select");
+    select.id="requestStatus"+r.id;
+    REQUEST_STATUSES.forEach(s=>{
+      const o=document.createElement("option");
+      o.value=s;
+      o.textContent=s;
+      select.append(o);
+    });
+    select.value=r.status;
+    select.addEventListener("change",()=>updateRequestStatus(r,select));
+
+    row.append(label,select);
+
+    const actions=document.createElement("div");
+    actions.className="actions";
+    actions.append(
+      button("➕ Copy to Add Form","secondary",()=>copyRequestToAddForm(r)),
+      button("🗑️ Delete Request","danger",()=>deleteRequest(r))
+    );
+
+    c.append(row,actions);
+    list.append(c);
+  });
+}
+async function updateRequestStatus(r,select){
+  const next=select.value;
+  const previous=r.status;
+  const opts=adminOptions("PUT",{status:next});
+  if(!opts){select.value=previous;return;}
+
+  select.disabled=true;
+  try{
+    await api("/requests/"+r.id,opts);
+    r.status=next;
+    renderRequests();
+    msg("requestsMessage","Request #"+r.id+" marked as "+next+".");
+  }catch(e){
+    select.value=previous;
+    select.disabled=false;
+    msg("requestsMessage",e.message,"error");
+  }
+}
+async function deleteRequest(r){
+  const opts=adminOptions("DELETE");
+  if(!opts)return;
+  if(!confirm("Delete request #"+r.id+" permanently?"))return;
+  try{
+    await api("/requests/"+r.id,opts);
+    titleRequests=titleRequests.filter(x=>x.id!==r.id);
+    renderRequests();
+    msg("requestsMessage","Request deleted. Requests shown: "+titleRequests.length);
+  }catch(e){
+    msg("requestsMessage",e.message,"error");
+  }
+}
+function copyRequestToAddForm(r){
+  $("title").value=r.title||"";
+  $("year").value=r.year||"";
+  if(["Movie","TV Series","Anime"].includes(r.category))$("category").value=r.category;
+  location.hash="#addPanel";
+  setTimeout(()=>{
+    $("title").dispatchEvent(new Event("input",{bubbles:true}));
+    $("year").dispatchEvent(new Event("input",{bubbles:true}));
+    $("addPanel").scrollIntoView({behavior:"smooth"});
+    $("title").focus();
+  },50);
+  msg("addMessage","Copied from request #"+r.id+". Check the details, then press Fetch from TMDB.","info");
+}
+$("loadRequests").addEventListener("click",loadRequests);
+$("requestStatusFilter").addEventListener("change",()=>{if($("password").value)loadRequests();});
 
 
 /* ===== Announcement Management (password protected on the server) ===== */
@@ -2237,9 +2410,9 @@ loadTitles();
     dashboardPanel:"home",loginPanel:"home",addPanel:"home",
     catalogPanel:"catalog",editPanel:"catalog",seriesPanel:"catalog",episodePanel:"catalog",
     genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports",
-    announcementsPanel:"announcements"
+    requestsPanel:"requests",announcementsPanel:"announcements"
   };
-  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",announcements:"announcementsPanel"};
+  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",announcements:"announcementsPanel"};
   var currentView="home";
   function setActiveNav(view){
     document.querySelectorAll(".side-nav a,.topnav a").forEach(function(x){
