@@ -1381,6 +1381,42 @@ async function isEmailBlocked(env, email) {
   return Boolean(row);
 }
 const BLOCKED_EMAIL_ERROR = "This email cannot be used to create an account";
+
+// Unique display names: name_key is the normalised name (case, accents,
+// punctuation and extra spaces folded) with a UNIQUE index (migration
+// 0010), so "Kia", "kia" and "KIA " cannot all register. Empty names
+// get a NULL key. Suggestions append numbers in ANAS's style
+// (kia22, kia1, kia_7) and only available, non-reserved ones are offered.
+function nameKey(name) {
+  const key = String(name || "")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, "")
+    .replace(/\s+/g, " ").trim();
+  return key || null;
+}
+async function nameTaken(env, name) {
+  const key = nameKey(name);
+  if (!key) return false;
+  const row = await env.DB.prepare("SELECT id FROM users WHERE name_key = ?")
+    .bind(key).first();
+  return Boolean(row);
+}
+async function nameSuggestions(env, name) {
+  const base = String(name || "").trim().slice(0, 70);
+  if (!base) return [];
+  const suffixes = ["22", "1", "_7", "7", "_1", "123", "99", "_bd", "007", "_22"];
+  const out = [];
+  for (const suffix of suffixes) {
+    if (out.length >= 4) break;
+    const candidate = base + suffix;
+    if (isReservedName(candidate)) continue;
+    if (!(await nameTaken(env, candidate))) out.push(candidate);
+  }
+  return out;
+}
+const NAME_TAKEN_ERROR = "This name is taken";
+
 function authJson(data, status, token) {
   const response = privateJson(data, status || 200);
   if (token !== undefined) {
@@ -1416,6 +1452,22 @@ async function handleAuth(request, env, path) {
         .bind(await sha256Hex(token)).run();
     }
     return authJson({ success: true }, 200, null);
+  }
+  if (path === "/api/auth/name-check") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    if (await authRateLimited(request, env, "name-check", 120)) {
+      return privateJson({ error: "Too many attempts. Try again later." }, 429);
+    }
+    const name = String(new URL(request.url).searchParams.get("name") || "")
+      .trim().slice(0, 80);
+    if (!nameKey(name)) return privateJson({ available: false, suggestions: [] });
+    if (isReservedName(name)) {
+      return privateJson({ available: false, reserved: true,
+        suggestions: await nameSuggestions(env, name) });
+    }
+    const taken = await nameTaken(env, name);
+    return privateJson({ available: !taken,
+      suggestions: taken ? await nameSuggestions(env, name) : [] });
   }
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -1465,9 +1517,15 @@ async function handleAuth(request, env, path) {
       if (isReservedName(name)) {
         return privateJson({ error: "This name is reserved" }, 400);
       }
+      // Google gives us the name, so on collision add a number to the
+      // display name (Kia -> Kia2 -> Kia3 ...) instead of failing.
+      let displayName = name;
+      for (let n = 2; displayName && await nameTaken(env, displayName); n++) {
+        displayName = name.slice(0, 76) + n;
+      }
       const inserted = await env.DB.prepare(
-        "INSERT INTO users (email, name, google_sub) VALUES (?, ?, ?)"
-      ).bind(email, name, info.sub).run();
+        "INSERT INTO users (email, name, name_key, google_sub) VALUES (?, ?, ?, ?)"
+      ).bind(email, displayName, nameKey(displayName), info.sub).run();
       user = await env.DB.prepare(
         "SELECT id, email, name, google_sub, created_at FROM users WHERE id = ?"
       ).bind(inserted.meta.last_row_id).first();
@@ -1506,11 +1564,25 @@ async function handleAuth(request, env, path) {
     if (await isEmailBlocked(env, email)) {
       return privateJson({ error: BLOCKED_EMAIL_ERROR }, 403);
     }
+    if (name && await nameTaken(env, name)) {
+      return privateJson({ error: NAME_TAKEN_ERROR,
+        suggestions: await nameSuggestions(env, name) }, 409);
+    }
     const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
     const passwordHash = await hashPassword(password, salt);
-    const inserted = await env.DB.prepare(
-      "INSERT INTO users (email, name, password_hash, salt) VALUES (?, ?, ?, ?)"
-    ).bind(email, name, passwordHash, salt).run();
+    let inserted;
+    try {
+      inserted = await env.DB.prepare(
+        "INSERT INTO users (email, name, name_key, password_hash, salt) VALUES (?, ?, ?, ?, ?)"
+      ).bind(email, name, nameKey(name), passwordHash, salt).run();
+    } catch (err) {
+      // Lost a race for the same name_key (unique index, migration 0010).
+      if (String(err && err.message).includes("name_key")) {
+        return privateJson({ error: NAME_TAKEN_ERROR,
+          suggestions: await nameSuggestions(env, name) }, 409);
+      }
+      throw err;
+    }
     const user = await env.DB.prepare(
       "SELECT id, email, name, google_sub, created_at FROM users WHERE id = ?"
     ).bind(inserted.meta.last_row_id).first();

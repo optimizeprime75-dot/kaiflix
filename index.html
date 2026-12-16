@@ -1138,6 +1138,16 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 .auth-user-card .big-avatar{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent-grad);color:#fff;font-size:28px;font-weight:800}
 .auth-user-card .auth-email{color:#9fb4cc;font-size:14px;word-break:break-all}
 .auth-sync-note{color:#a5f3fc;font-size:13px;text-align:center;margin-top:10px}
+/* Unique display name live check (signup) */
+.auth-name-status{font-size:13px;font-weight:700;margin-top:6px;min-height:18px}
+.auth-name-status.taken{color:#fda4af}
+.auth-name-status.free{color:#6ee7b7}
+.auth-name-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.auth-name-suggestions button{padding:5px 11px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);
+  color:#e2f0ff;font-size:13px;font-weight:700}
+.auth-name-suggestions button:hover{background:rgba(255,255,255,.16)}
+
 @media (max-width:640px){nav a{padding:7px 0 6px;font-size:9px}nav a .nav-ico{width:17px;height:17px}.auth-avatar{width:17px;height:17px;font-size:10px}}
 </style>
 <style id="bottomNav5Styles">
@@ -1680,6 +1690,8 @@ body.comments-sheet-locked{overflow:hidden}
         <div id="authNameRow" class="hidden">
           <label for="authName">Name</label>
           <input id="authName" type="text" maxlength="80" placeholder="Your name" autocomplete="name">
+          <div class="auth-name-status" id="authNameStatus" role="status"></div>
+          <div class="auth-name-suggestions hidden" id="authNameSuggestions"></div>
         </div>
         <label for="authEmail">Email *</label>
         <input id="authEmail" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email">
@@ -5547,10 +5559,61 @@ document.getElementById("authForm").addEventListener("submit", async event => {
     await onLoggedIn(data.user);
   } catch (error) {
     msg.textContent = error.message;
+    if (error.data && Array.isArray(error.data.suggestions) &&
+        window.__kfShowNameSuggestions) {
+      window.__kfShowNameSuggestions(error.data.suggestions);
+    }
   } finally {
     submit.disabled = false;
   }
 });
+/* Unique display name: live check while signing up. Taken names show red
+   with tappable suggestions (kia22, kia1, kia_7); free names show green. */
+(function () {
+  const input = document.getElementById("authName");
+  const status = document.getElementById("authNameStatus");
+  const chips = document.getElementById("authNameSuggestions");
+  if (!input || !status || !chips) return;
+  let timer = null, seq = 0;
+  function showSuggestions(list) {
+    chips.textContent = "";
+    (list || []).forEach(name => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = name;
+      b.addEventListener("click", () => {
+        input.value = name; input.focus(); check();
+      });
+      chips.appendChild(b);
+    });
+    chips.classList.toggle("hidden", !chips.children.length);
+  }
+  window.__kfShowNameSuggestions = showSuggestions;
+  async function check() {
+    const name = input.value.trim();
+    const mine = ++seq;
+    if (authMode !== "signup" || name.length < 2) {
+      status.textContent = ""; status.className = "auth-name-status";
+      showSuggestions([]); return;
+    }
+    try {
+      const data = await authApi("/api/auth/name-check?name=" + encodeURIComponent(name));
+      if (mine !== seq) return;
+      if (data.available) {
+        status.textContent = "✓ This name is available";
+        status.className = "auth-name-status free";
+        showSuggestions([]);
+      } else {
+        status.textContent = data.reserved
+          ? "✕ This name is reserved" : "✕ This name is taken";
+        status.className = "auth-name-status taken";
+        showSuggestions(data.suggestions);
+      }
+    } catch (error) { /* offline: server still checks on submit */ }
+  }
+  input.addEventListener("input", () => {
+    clearTimeout(timer); timer = setTimeout(check, 350);
+  });
+})();
 document.getElementById("authLogout").addEventListener("click", async () => {
   try { await authApi("/api/auth/logout", { method: "POST", body: "{}" }); } catch (error) {}
   currentAccount = null;
