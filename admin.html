@@ -384,6 +384,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#requestsPanel">✦ Requests</a>
 <a href="#usersPanel">👤 Users</a>
 <a href="#commentsPanel">💬 Comments</a>
+<a href="#messagesPanel">✉️ Messages</a>
 <a href="#backfillPanel">🧩 Metadata Backfill</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 <button id="logoutBtn" type="button" class="secondary side-logout">🚪 Logout</button>
@@ -403,6 +404,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#requestsPanel">✦ Requests</a>
 <a href="#usersPanel">👤 Users</a>
 <a href="#commentsPanel">💬 Comments</a>
+<a href="#messagesPanel">✉️ Messages</a>
 <a href="#backfillPanel">🧩 Backfill</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 </nav>
@@ -800,6 +802,13 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div id="commentReportList"></div>
 <h3>🕒 Recent Comments</h3>
 <div id="adminCommentList"></div>
+</section>
+<section class="panel" id="messagesPanel" data-view="messages">
+<h2>✉️ Message Reports</h2>
+<p class="hint">Reports from private chats. Only the reported message is shown here — private conversations are never visible in the admin panel. Ban the reported user, or dismiss the report.</p>
+<button id="loadMessageReports" class="secondary full" type="button">🔄 Load Message Reports</button>
+<div id="messageReportsMessage" class="message hint">Press Load Message Reports to see pending reports.</div>
+<div id="messageReportList"></div>
 </section>
 <section class="panel" id="backfillPanel" data-view="backfill">
 <h2>🧩 Metadata Backfill</h2>
@@ -3065,9 +3074,9 @@ $("backfillStart").addEventListener("click",async()=>{
     dashboardPanel:"home",loginPanel:"home",addPanel:"home",
     catalogPanel:"catalog",editPanel:"catalog",seriesPanel:"catalog",episodePanel:"catalog",
     genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports",
-    requestsPanel:"requests",usersPanel:"users",commentsPanel:"comments",backfillPanel:"backfill",announcementsPanel:"announcements"
+    requestsPanel:"requests",usersPanel:"users",commentsPanel:"comments",messagesPanel:"messages",backfillPanel:"backfill",announcementsPanel:"announcements"
   };
-  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",comments:"commentsPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
+  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",comments:"commentsPanel",messages:"messagesPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
   var currentView="home";
   function setActiveNav(view){
     document.querySelectorAll(".side-nav a,.topnav a").forEach(function(x){
@@ -3625,6 +3634,92 @@ $("backfillStart").addEventListener("click",async()=>{
       }
       render();
       msg(act==="dismiss"?"Report dismissed.":"Comment deleted.");
+    }).catch(function(err){btn.disabled=false;msg(err.message,"error");});
+  });
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  /* Message reports: only the reported message snapshot is ever shown.
+     Private threads are never loaded into the admin panel. */
+  function pw(){var el=document.getElementById("password");return el?el.value:"";}
+  function opts(method,body){
+    var o={method:method,headers:{"X-Admin-Password":pw()}};
+    if(body!==undefined){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(body);}
+    return o;
+  }
+  function api(path,o){
+    return fetch("/api"+path,o).then(function(r){
+      return r.json().catch(function(){return {};}).then(function(d){
+        if(!r.ok)throw new Error(d.error||("Request failed ("+r.status+")"));
+        return d;
+      });
+    });
+  }
+  function esc(v){
+    return String(v==null?"":v).replace(/[&<>"']/g,function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function when(iso){
+    var t=Date.parse(String(iso||"").replace(" ","T")+"Z");
+    return isFinite(t)?new Date(t).toLocaleString():"";
+  }
+  var reports=[];
+  function msg(text,kind){
+    var el=document.getElementById("messageReportsMessage");
+    if(!el)return;
+    el.textContent=text||"";
+    el.className="message"+(kind?" "+kind:" hint");
+  }
+  function render(){
+    var list=document.getElementById("messageReportList");
+    if(!list)return;
+    if(!reports.length){
+      list.innerHTML='<p class="hint">No pending message reports. 🎉</p>';
+      return;
+    }
+    list.innerHTML=reports.map(function(r){
+      return '<div class="user-card" data-report-id="'+r.report_id+'">'+
+        '<div><b>🚩 '+esc(r.reported.name)+'</b> '+
+        (r.reported.banned?'<span class="badge">🚫 Banned</span>':"")+
+        '<div class="hint">'+esc(r.reported.email)+'</div>'+
+        '<div class="hint">Reported by '+esc(r.reporter.name)+' ('+esc(r.reporter.email)+') · '+esc(when(r.reported_at))+'</div>'+
+        (r.reason?'<div class="hint">Reason: '+esc(r.reason)+'</div>':"")+
+        (r.message_body
+          ? '<div class="comment-body" style="margin-top:8px">💬 Reported message: “'+esc(r.message_body)+'”</div>'
+          : '<div class="hint" style="margin-top:8px">Report about the user (no specific message).</div>')+
+        '</div>'+
+        '<div class="user-actions">'+
+        (r.reported.banned?"":'<button type="button" class="danger" data-mact="ban" data-id="'+r.report_id+'">🚫 Ban User</button>')+
+        '<button type="button" class="secondary" data-mact="dismiss" data-id="'+r.report_id+'">✅ Dismiss</button>'+
+        '</div></div>';
+    }).join("");
+  }
+  function load(){
+    if(!pw()){msg("Log in as admin first.","error");return;}
+    msg("Loading message reports...");
+    api("/admin/message-reports",opts("GET")).then(function(data){
+      reports=(data&&data.reports)||[];
+      render();
+      msg("Pending message reports: "+reports.length);
+    }).catch(function(e){msg(e.message,"error");});
+  }
+  var loadBtn=document.getElementById("loadMessageReports");
+  if(loadBtn)loadBtn.addEventListener("click",load);
+  var panel=document.getElementById("messagesPanel");
+  if(panel)panel.addEventListener("click",function(e){
+    var btn=e.target.closest?e.target.closest("button[data-mact]"):null;
+    if(!btn)return;
+    var act=btn.getAttribute("data-mact");
+    var id=Number(btn.getAttribute("data-id"));
+    if(act==="ban"&&!confirm("Ban this user? They will not be able to log in or message anyone."))return;
+    btn.disabled=true;
+    api("/admin/message-reports/"+id+"/"+act,opts("POST",{})).then(function(){
+      reports=reports.filter(function(r){return r.report_id!==id;});
+      render();
+      msg(act==="ban"?"User banned.":"Report dismissed.");
     }).catch(function(err){btn.disabled=false;msg(err.message,"error");});
   });
 })();

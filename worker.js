@@ -1677,6 +1677,10 @@ function userDeletionStatements(env, id) {
     env.DB.prepare("DELETE FROM comment_reports WHERE comment_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
     env.DB.prepare("DELETE FROM comments WHERE parent_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
     env.DB.prepare("DELETE FROM comments WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM message_reports WHERE reporter_id = ? OR reported_user_id = ?").bind(id, id),
+    env.DB.prepare("DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?").bind(id, id),
+    env.DB.prepare("DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE user_a = ? OR user_b = ?)").bind(id, id),
+    env.DB.prepare("DELETE FROM conversations WHERE user_a = ? OR user_b = ?").bind(id, id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
   ];
 }
@@ -1938,6 +1942,350 @@ async function handleAdminBlockedEmail(request, env, path) {
     return privateJson({ error: "Blocked email not found" }, 404);
   }
   return privateJson({ success: true, unblocked: true });
+}
+
+/* ---------- MESSENGER (private 1-to-1 chat, account users only) ---------- */
+// Privacy: the admin panel only ever receives a message that was reported
+// (message_reports snapshots that single message). There is deliberately
+// no admin route that lists conversations or reads a private thread.
+
+const MESSAGE_MAX_LENGTH = 1000;
+
+async function messengerUser(request, env) {
+  const user = await currentUser(request, env);
+  if (!user) return { error: privateJson({ error: "Please log in" }, 401) };
+  if (user.banned) return { error: privateJson({ error: "Your account is banned" }, 403) };
+  return { user };
+}
+
+function conversationPair(a, b) {
+  return Number(a) < Number(b) ? [Number(a), Number(b)] : [Number(b), Number(a)];
+}
+
+async function blockState(env, meId, otherId) {
+  const rows = await env.DB.prepare(
+    `SELECT blocker_id, blocked_id FROM user_blocks
+     WHERE (blocker_id = ? AND blocked_id = ?)
+        OR (blocker_id = ? AND blocked_id = ?)`
+  ).bind(meId, otherId, otherId, meId).all();
+  return {
+    blocked_by_me: rows.results.some(r => Number(r.blocker_id) === Number(meId)),
+    blocked_me: rows.results.some(r => Number(r.blocker_id) === Number(otherId)),
+  };
+}
+
+async function getOrCreateConversation(env, a, b) {
+  const [userA, userB] = conversationPair(a, b);
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO conversations (user_a, user_b) VALUES (?, ?)"
+  ).bind(userA, userB).run();
+  return env.DB.prepare(
+    "SELECT id, user_a, user_b FROM conversations WHERE user_a = ? AND user_b = ?"
+  ).bind(userA, userB).first();
+}
+
+function messageRow(r, meId) {
+  return {
+    id: r.id, body: r.body, created_at: r.created_at,
+    read_at: r.read_at || null,
+    mine: Number(r.sender_id) === Number(meId),
+  };
+}
+
+async function handleMessenger(request, env, path, url) {
+  const { user, error } = await messengerUser(request, env);
+  if (error) return error;
+  const me = user.id;
+
+  // Search members by exact full display name only (ANAS rule): the
+  // whole name must be typed; partial/prefix searches return nobody,
+  // so members cannot be browsed or spammed by strangers.
+  if (path === "/api/messages/search") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    if (await authRateLimited(request, env, "msg-search", 120)) {
+      return privateJson({ error: "Too many searches. Please wait a bit." }, 429);
+    }
+    const q = nameKey(url.searchParams.get("q") || "");
+    if (!q) return privateJson({ users: [] });
+    const result = await env.DB.prepare(
+      `SELECT id, name FROM users
+       WHERE id <> ? AND banned = 0 AND name_key = ?
+       LIMIT 1`
+    ).bind(me, q).all();
+    return privateJson({
+      users: result.results.map(r => ({ id: r.id, name: r.name || "KaiFlix User" })),
+    });
+  }
+
+  // Chat list + total unread.
+  if (path === "/api/messages/conversations") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    const result = await env.DB.prepare(
+      `SELECT c.id, c.last_message_at,
+              CASE WHEN c.user_a = ? THEN c.user_b ELSE c.user_a END AS other_id,
+              ou.name AS other_name, ou.banned AS other_banned,
+              (SELECT m.body FROM messages m WHERE m.conversation_id = c.id
+                ORDER BY m.id DESC LIMIT 1) AS last_body,
+              (SELECT m.sender_id FROM messages m WHERE m.conversation_id = c.id
+                ORDER BY m.id DESC LIMIT 1) AS last_sender,
+              (SELECT m.created_at FROM messages m WHERE m.conversation_id = c.id
+                ORDER BY m.id DESC LIMIT 1) AS last_at,
+              (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id
+                AND m.sender_id <> ? AND m.read_at IS NULL) AS unread,
+              EXISTS (SELECT 1 FROM user_blocks b
+                WHERE b.blocker_id = ? AND b.blocked_id =
+                  CASE WHEN c.user_a = ? THEN c.user_b ELSE c.user_a END) AS blocked_by_me
+       FROM conversations c
+       JOIN users ou ON ou.id =
+         CASE WHEN c.user_a = ? THEN c.user_b ELSE c.user_a END
+       WHERE (c.user_a = ? OR c.user_b = ?) AND c.last_message_at IS NOT NULL
+       ORDER BY c.last_message_at DESC, c.id DESC LIMIT 100`
+    ).bind(me, me, me, me, me, me, me).all();
+    const conversations = result.results.map(r => ({
+      id: r.id,
+      other: { id: r.other_id, name: r.other_name || "KaiFlix User",
+               banned: Boolean(r.other_banned) },
+      last_body: r.last_body || "",
+      last_mine: Number(r.last_sender) === Number(me),
+      last_at: r.last_at || r.last_message_at,
+      unread: r.unread || 0,
+      blocked_by_me: Boolean(r.blocked_by_me),
+    }));
+    return privateJson({
+      conversations,
+      unread_total: conversations.reduce((sum, c) => sum + c.unread, 0),
+    });
+  }
+
+  if (path === "/api/messages/unread") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    const row = await env.DB.prepare(
+      `SELECT COUNT(*) AS c FROM messages m
+       JOIN conversations c ON c.id = m.conversation_id
+       WHERE (c.user_a = ? OR c.user_b = ?)
+         AND m.sender_id <> ? AND m.read_at IS NULL`
+    ).bind(me, me, me).first();
+    return privateJson({ unread_total: row ? row.c : 0 });
+  }
+
+  // Open (or create) the thread with one member; returns thread + history.
+  const threadMatch = path.match(/^\/api\/messages\/thread\/(\d+)$/);
+  if (threadMatch) {
+    const otherId = Number(threadMatch[1]);
+    if (otherId === Number(me)) {
+      return privateJson({ error: "You cannot message yourself" }, 400);
+    }
+    const other = await env.DB.prepare(
+      "SELECT id, name, banned FROM users WHERE id = ?").bind(otherId).first();
+    if (!other) return privateJson({ error: "User not found" }, 404);
+
+    if (request.method === "GET") {
+      const [userA, userB] = conversationPair(me, otherId);
+      const conv = await env.DB.prepare(
+        "SELECT id FROM conversations WHERE user_a = ? AND user_b = ?"
+      ).bind(userA, userB).first();
+      let messages = [];
+      if (conv) {
+        // Opening the thread marks the other side's messages as read.
+        await env.DB.prepare(
+          `UPDATE messages SET read_at = datetime('now')
+           WHERE conversation_id = ? AND sender_id <> ? AND read_at IS NULL`
+        ).bind(conv.id, me).run();
+        const result = await env.DB.prepare(
+          `SELECT id, sender_id, body, created_at, read_at FROM messages
+           WHERE conversation_id = ? ORDER BY id DESC LIMIT 200`
+        ).bind(conv.id).all();
+        messages = result.results.reverse().map(r => messageRow(r, me));
+      }
+      const blocks = await blockState(env, me, otherId);
+      return privateJson({
+        conversation_id: conv ? conv.id : null,
+        other: { id: other.id, name: other.name || "KaiFlix User",
+                 banned: Boolean(other.banned) },
+        blocked_by_me: blocks.blocked_by_me,
+        blocked_me: blocks.blocked_me,
+        messages,
+      });
+    }
+
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    if (other.banned) {
+      return privateJson({ error: "This account is banned" }, 403);
+    }
+    const blocks = await blockState(env, me, otherId);
+    if (blocks.blocked_by_me) {
+      return privateJson({ error: "You blocked this user. Unblock to send a message." }, 403);
+    }
+    if (blocks.blocked_me) {
+      return privateJson({ error: "You cannot message this user" }, 403);
+    }
+    const { body, error: bodyError } = await readBody(request);
+    if (bodyError) return privateJson({ error: bodyError }, 400);
+    const text = typeof body.body === "string" ? body.body.trim() : "";
+    if (!text) return privateJson({ error: "Message cannot be empty" }, 400);
+    if (text.length > MESSAGE_MAX_LENGTH) {
+      return privateJson(
+        { error: "Message is too long (max " + MESSAGE_MAX_LENGTH + " characters)" }, 400);
+    }
+    const recent = await env.DB.prepare(
+      `SELECT COUNT(*) AS c FROM messages
+       WHERE sender_id = ? AND created_at >= datetime('now', '-1 minute')`
+    ).bind(me).first();
+    if (recent && recent.c >= 20) {
+      return privateJson({ error: "Too many messages. Please wait a minute." }, 429);
+    }
+    const conv = await getOrCreateConversation(env, me, otherId);
+    const inserted = await env.DB.prepare(
+      "INSERT INTO messages (conversation_id, sender_id, body) VALUES (?, ?, ?)"
+    ).bind(conv.id, me, text).run();
+    await env.DB.prepare(
+      "UPDATE conversations SET last_message_at = datetime('now') WHERE id = ?"
+    ).bind(conv.id).run();
+    const row = await env.DB.prepare(
+      "SELECT id, sender_id, body, created_at, read_at FROM messages WHERE id = ?"
+    ).bind(inserted.meta.last_row_id).first();
+    return privateJson(
+      { conversation_id: conv.id, message: messageRow(row, me) }, 201);
+  }
+
+  // Block / unblock a member.
+  const blockMatch = path.match(/^\/api\/messages\/block\/(\d+)$/);
+  if (blockMatch) {
+    const otherId = Number(blockMatch[1]);
+    if (otherId === Number(me)) {
+      return privateJson({ error: "You cannot block yourself" }, 400);
+    }
+    const other = await env.DB.prepare("SELECT id FROM users WHERE id = ?")
+      .bind(otherId).first();
+    if (!other) return privateJson({ error: "User not found" }, 404);
+    if (request.method === "POST") {
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)"
+      ).bind(me, otherId).run();
+      return privateJson({ success: true, blocked_by_me: true });
+    }
+    if (request.method === "DELETE") {
+      await env.DB.prepare(
+        "DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?"
+      ).bind(me, otherId).run();
+      return privateJson({ success: true, blocked_by_me: false });
+    }
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  // Report a member, optionally about one specific message. Only that one
+  // message is snapshotted for the admin; the rest of the thread stays
+  // private.
+  if (path === "/api/messages/report") {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const { body, error: bodyError } = await readBody(request);
+    if (bodyError) return privateJson({ error: bodyError }, 400);
+    const otherId = Number(body.user_id);
+    if (!Number.isSafeInteger(otherId) || otherId <= 0) {
+      return privateJson({ error: "Invalid user" }, 400);
+    }
+    if (otherId === Number(me)) {
+      return privateJson({ error: "You cannot report yourself" }, 400);
+    }
+    const other = await env.DB.prepare("SELECT id FROM users WHERE id = ?")
+      .bind(otherId).first();
+    if (!other) return privateJson({ error: "User not found" }, 404);
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    if (reason.length > COMMENT_REPORT_REASON_MAX) {
+      return privateJson({ error: "Reason is too long" }, 400);
+    }
+    let messageId = null, messageBody = null;
+    if (body.message_id !== undefined && body.message_id !== null) {
+      messageId = Number(body.message_id);
+      if (!Number.isSafeInteger(messageId) || messageId <= 0) {
+        return privateJson({ error: "Invalid message" }, 400);
+      }
+      const msg = await env.DB.prepare(
+        `SELECT m.id, m.body, m.sender_id FROM messages m
+         JOIN conversations c ON c.id = m.conversation_id
+         WHERE m.id = ? AND (c.user_a = ? OR c.user_b = ?)`
+      ).bind(messageId, me, me).first();
+      if (!msg || Number(msg.sender_id) !== otherId) {
+        return privateJson({ error: "Message not found" }, 404);
+      }
+      messageBody = msg.body;
+    }
+    const existing = await env.DB.prepare(
+      `SELECT id FROM message_reports
+       WHERE reporter_id = ? AND reported_user_id = ? AND status = 'Pending'
+         AND IFNULL(message_id, 0) = IFNULL(?, 0)`
+    ).bind(me, otherId, messageId).first();
+    if (existing) return privateJson({ error: "You already reported this" }, 409);
+    const inserted = await env.DB.prepare(
+      `INSERT INTO message_reports
+         (reporter_id, reported_user_id, message_id, message_body, reason)
+       VALUES (?, ?, ?, ?, ?)`
+    ).bind(me, otherId, messageId, messageBody, reason || null).run();
+    return privateJson({ success: true, report_id: inserted.meta.last_row_id }, 201);
+  }
+
+  return privateJson({ error: "Not found" }, 404);
+}
+
+/* Admin: message reports only. A reported message snapshot is shown;
+   whole private threads are never returned here. */
+async function handleAdminMessageReports(request, env, path) {
+  if (path === "/api/admin/message-reports") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    const result = await env.DB.prepare(
+      `SELECT r.id AS report_id, r.reason, r.status, r.created_at AS reported_at,
+              r.message_id, r.message_body,
+              r.reporter_id, ru.name AS reporter_name, ru.email AS reporter_email,
+              r.reported_user_id, au.name AS reported_name,
+              au.email AS reported_email, au.banned AS reported_banned
+       FROM message_reports r
+       JOIN users ru ON ru.id = r.reporter_id
+       JOIN users au ON au.id = r.reported_user_id
+       WHERE r.status = 'Pending' ORDER BY r.id DESC LIMIT 500`).all();
+    return privateJson({
+      reports: result.results.map(r => ({
+        report_id: r.report_id, reason: r.reason || "",
+        reported_at: r.reported_at,
+        message_id: r.message_id || null,
+        message_body: r.message_body || null,
+        reporter: { id: r.reporter_id, name: r.reporter_name || "KaiFlix User",
+                    email: r.reporter_email },
+        reported: { id: r.reported_user_id,
+                    name: r.reported_name || "KaiFlix User",
+                    email: r.reported_email, banned: Boolean(r.reported_banned) },
+      })),
+    });
+  }
+  const dismiss = path.match(/^\/api\/admin\/message-reports\/(\d+)\/dismiss$/);
+  if (dismiss) {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const result = await env.DB.prepare(
+      "UPDATE message_reports SET status = 'Dismissed' WHERE id = ? AND status = 'Pending'"
+    ).bind(Number(dismiss[1])).run();
+    if (!result.meta.changes) return privateJson({ error: "Report not found" }, 404);
+    return privateJson({ success: true, report_id: Number(dismiss[1]), dismissed: true });
+  }
+  const ban = path.match(/^\/api\/admin\/message-reports\/(\d+)\/ban$/);
+  if (ban) {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const report = await env.DB.prepare(
+      "SELECT reported_user_id FROM message_reports WHERE id = ? AND status = 'Pending'"
+    ).bind(Number(ban[1])).first();
+    if (!report) return privateJson({ error: "Report not found" }, 404);
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE users SET banned = 1, banned_at = datetime('now') WHERE id = ?"
+      ).bind(report.reported_user_id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?")
+        .bind(report.reported_user_id),
+      env.DB.prepare(
+        "UPDATE message_reports SET status = 'Actioned' WHERE id = ?"
+      ).bind(Number(ban[1])),
+    ]);
+    return privateJson({ success: true, report_id: Number(ban[1]),
+      banned_user_id: report.reported_user_id });
+  }
+  return privateJson({ error: "Not found" }, 404);
 }
 
 /* ---------- COMMENTS (account users only write; guests read) ---------- */
@@ -2287,6 +2635,10 @@ export default {
       const titleCommentsMatch = path.match(/^\/api\/titles\/(\d+)\/comments$/);
       const isCommentRoute = Boolean(titleCommentsMatch) ||
         /^\/api\/comments\/\d+(?:\/(?:react|report))?$/.test(path);
+      const isMessengerRoute = path.startsWith("/api/messages/");
+      const isAdminMessageReportsRoute =
+        path === "/api/admin/message-reports" ||
+        /^\/api\/admin\/message-reports\/\d+\/(?:dismiss|ban)$/.test(path);
       const isAdminCommentsRoute = path === "/api/admin/comments" ||
         /^\/api\/admin\/comments\/\d+$/.test(path) ||
         /^\/api\/admin\/comment-reports\/\d+\/dismiss$/.test(path);
@@ -2305,7 +2657,8 @@ export default {
         !isAuthRoute &&
         !isUserRoute &&
         !isCommentRoute &&
-        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute || isAdminBlockedRoute || isAdminCommentsRoute)
+        !isMessengerRoute &&
+        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute || isAdminBlockedRoute || isAdminCommentsRoute || isAdminMessageReportsRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
@@ -2349,6 +2702,8 @@ export default {
       }
       if (isCommentRoute) return handleCommentAction(request, env, path);
       if (isAdminCommentsRoute) return handleAdminComments(request, env, path);
+      if (isMessengerRoute) return handleMessenger(request, env, path, url);
+      if (isAdminMessageReportsRoute) return handleAdminMessageReports(request, env, path);
 
       /* ---------- ADMIN TMDB PROXY (admin only) ---------- */
 

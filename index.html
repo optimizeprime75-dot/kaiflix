@@ -1246,6 +1246,65 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 .profile-page .profile-list{max-height:none}
 .profile-logout-wrap{margin-top:16px}
 @media(prefers-reduced-motion:reduce){.profile-page.active{animation:none}}
+/* Messenger: chat list + thread bubbles, theme-aware, no new blur */
+.pm-badge.unread{background:linear-gradient(135deg,#e11d48,#f59e0b)}
+.msg-search-row{display:flex;gap:8px;margin:6px 0 10px}
+.msg-search-row input{flex:1;min-width:0}
+.msg-list{display:grid;gap:8px}
+.msg-chat-item{display:flex;gap:12px;align-items:center;width:100%;box-sizing:border-box;text-align:left;
+  cursor:pointer;font:inherit;color:#fff;padding:12px 14px;border-radius:17px;
+  border:1px solid rgba(255,255,255,.15);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.10),rgba(255,255,255,.035))}
+.msg-chat-item:hover{border-color:rgba(var(--th-rgb,34,211,238),.65)}
+.msg-avatar{width:46px;height:46px;flex:0 0 auto;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;background:var(--accent-grad);color:#fff;
+  font-size:19px;font-weight:900}
+.msg-chat-main{flex:1;min-width:0}
+.msg-chat-top{display:flex;gap:8px;align-items:baseline}
+.msg-chat-name{font-weight:900;font-size:15px;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.msg-chat-time{margin-left:auto;color:#8fa6bf;font-size:11px;font-weight:700;flex:0 0 auto}
+.msg-chat-last{color:#9fb4cc;font-size:13px;margin-top:2px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.msg-chat-last.unread{color:#fff;font-weight:900}
+.msg-unread-dot{min-width:22px;padding:2px 7px;border-radius:999px;text-align:center;
+  font-size:11px;font-weight:900;color:#fff;flex:0 0 auto;
+  background:linear-gradient(135deg,#e11d48,#f59e0b)}
+.msg-thread-head{display:flex;align-items:center;gap:9px;margin:2px 0 10px;padding-right:46px;flex-wrap:wrap}
+.msg-thread-head .msg-head-btn{margin-left:auto}
+.msg-thread-head .msg-head-btn+.msg-head-btn{margin-left:0}
+.msg-thread-head .msg-avatar{width:36px;height:36px;font-size:16px}
+.msg-thread-head h3{font-size:17px;min-width:44px}
+.msg-thread-head h3{margin:0;font-size:19px;flex:1 1 90px;min-width:90px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.msg-head-btn{flex:0 0 auto;padding:7px 9px;border-radius:11px;cursor:pointer;font:inherit;
+  font-size:12px;font-weight:900;color:#dbe9f5;
+  border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07)}
+.msg-head-btn.danger{color:#fda4af;border-color:rgba(244,63,94,.5);
+  background:rgba(244,63,94,.09)}
+.msg-thread{display:flex;flex-direction:column;gap:7px;max-height:46vh;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:14px 12px;border-radius:18px;border:1px solid rgba(255,255,255,.13);
+  background:rgba(255,255,255,.035)}
+.msg-bubble{max-width:78%;padding:10px 14px;border-radius:19px;font-size:14.5px;
+  line-height:1.5;word-break:break-word;white-space:pre-wrap;cursor:default;
+  background:rgba(255,255,255,.11);color:#eef6ff;align-self:flex-start;
+  border-bottom-left-radius:6px}
+.msg-bubble.mine{align-self:flex-end;background:var(--accent-grad);color:#fff;
+  border-bottom-left-radius:19px;border-bottom-right-radius:6px}
+.msg-bubble .msg-meta{display:block;margin-top:4px;font-size:10.5px;font-weight:700;
+  opacity:.75}
+.msg-bubble button.msg-report{margin-top:6px;padding:3px 9px;border-radius:999px;
+  cursor:pointer;font:inherit;font-size:10.5px;font-weight:900;color:#fda4af;
+  border:1px solid rgba(244,63,94,.55);background:rgba(244,63,94,.12)}
+.msg-composer{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
+.msg-composer textarea{flex:1;min-width:0;resize:none;min-height:48px;max-height:120px}
+.msg-send{padding:14px 20px;border-radius:14px;border:0;cursor:pointer;font:inherit;
+  font-weight:900;color:#fff;background:var(--accent-grad);white-space:nowrap}
+.msg-send:disabled{opacity:.55;cursor:default}
+.msg-blocked-note{padding:14px;text-align:center;color:#fda4af;font-size:13px;
+  font-weight:800;border:1px dashed rgba(244,63,94,.5);border-radius:16px;margin-top:10px}
+
 .comment-item.kf-highlight{outline:2px solid rgba(var(--th-rgb,34,211,238),.9);
   outline-offset:3px;border-radius:14px}
 @media(max-width:640px){
@@ -1848,6 +1907,7 @@ body.comments-sheet-locked{overflow:hidden}
         <div class="profile-stat"><b id="profileStatReplies">0</b><span>Replies to me</span></div>
       </div>
       <div class="profile-menu">
+        <button type="button" class="profile-menu-item" id="profileTabMessages" data-profile-page="messages"><span class="pm-ico">✉️</span><span class="pm-text"><span class="pm-title">Messages</span><span class="pm-sub">Chat with other members</span></span><span class="pm-badge unread hidden" id="profileMenuMessagesBadge">0</span><span class="pm-arrow">›</span></button>
         <button type="button" class="profile-menu-item " id="profileTabComments" data-profile-page="comments"><span class="pm-ico">💬</span><span class="pm-text"><span class="pm-title">My Comments</span><span class="pm-sub">Comments you wrote</span></span><span class="pm-badge" id="profileMenuCommentsBadge">0</span><span class="pm-arrow">›</span></button>
         <button type="button" class="profile-menu-item " id="profileTabReplies" data-profile-page="replies"><span class="pm-ico">↩️</span><span class="pm-text"><span class="pm-title">Replies to me</span><span class="pm-sub">Who replied to your comments</span></span><span class="pm-badge" id="profileMenuRepliesBadge">0</span><span class="pm-arrow">›</span></button>
         <button type="button" class="profile-menu-item " data-profile-page="theme"><span class="pm-ico">🎨</span><span class="pm-text"><span class="pm-title">Theme</span><span class="pm-sub">Pick your colour</span></span><span class="pm-arrow">›</span></button>
@@ -1912,6 +1972,36 @@ body.comments-sheet-locked{overflow:hidden}
         <button type="button" class="report-submit" id="profilePasswordBtn">Change Password</button>
         <div class="profile-msg" id="profilePasswordMsg" role="status"></div>
       </div>
+    </div>
+
+    <div class="profile-page" id="profilePageMessages">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>✉️ Messages</h3></div>
+      <div class="profile-section">
+        <p>Type the exact name of a member to start a chat, or tap a conversation.</p>
+        <div class="msg-search-row">
+          <input id="msgSearchInput" type="search" maxlength="80" placeholder="Type the exact name..." autocomplete="off" aria-label="Search members by name">
+        </div>
+        <div class="msg-list" id="msgSearchResults"></div>
+        <div class="msg-list" id="msgChatList" style="margin-top:8px"></div>
+        <div class="profile-msg" id="msgListMsg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="profile-page" id="profilePageChat">
+      <div class="msg-thread-head">
+        <button type="button" class="profile-back" id="msgChatBack" aria-label="Back to messages">‹</button>
+        <div class="msg-avatar" id="msgChatAvatar">K</div>
+        <h3 id="msgChatName">KaiFlix User</h3>
+        <button type="button" class="msg-head-btn danger" id="msgReportBtn">🚩 Report</button>
+        <button type="button" class="msg-head-btn" id="msgBlockBtn">🚫 Block</button>
+      </div>
+      <div class="msg-thread" id="msgThread"></div>
+      <div class="msg-blocked-note hidden" id="msgBlockedNote"></div>
+      <div class="msg-composer" id="msgComposer">
+        <textarea id="msgInput" maxlength="1000" rows="1" placeholder="Write a message..." aria-label="Write a message"></textarea>
+        <button type="button" class="msg-send" id="msgSendBtn">Send</button>
+      </div>
+      <div class="profile-msg" id="msgChatMsg" role="status"></div>
     </div>
 
     <div class="profile-page" id="profilePageDelete">
@@ -5995,6 +6085,7 @@ async function loadProfile() {
     profileLists.replies = Array.isArray(data.replies) ? data.replies : [];
   } catch (error) { profileLists.replies = []; }
   renderProfileList();
+  refreshMsgUnread();
 }
 function openProfile(event) {
   if (event) event.preventDefault();
@@ -6011,6 +6102,7 @@ function openProfile(event) {
   loadProfile();
 }
 function closeProfile() {
+  stopMsgPolling();
   profileEl("profileModal").classList.add("hidden");
 }
 window.__kfOpenProfile = openProfile;
@@ -6046,6 +6138,7 @@ const PROFILE_PAGE_TITLES = {
   home: "👤 My Profile", comments: "💬 My Comments",
   replies: "↩️ Replies to me", theme: "🎨 Theme",
   name: "✏️ Change Name", password: "🔑 Password",
+  messages: "✉️ Messages", chat: "✉️ Messages",
   delete: "⚠️ Delete Account",
 };
 function showProfilePage(page, back) {
@@ -6064,6 +6157,8 @@ function showProfilePage(page, back) {
   if (page === "delete") {
     profileEl("profileDeleteBox").classList.remove("hidden");
   }
+  if (page === "messages" || page === "chat") startMsgPolling();
+  if (page === "messages") loadMsgChats();
 }
 document.querySelectorAll("[data-profile-page]").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -6083,9 +6178,307 @@ profileEl("profileModal").addEventListener("click", event => {
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" ||
       profileEl("profileModal").classList.contains("hidden")) return;
-  if (profilePage !== "home") showProfilePage("home", true);
+  if (profilePage === "chat") { showProfilePage("messages", true); loadMsgChats(); }
+  else if (profilePage !== "home") showProfilePage("home", true);
   else closeProfile();
 });
+/* ---------- MESSENGER (My Profile > Messages) ---------- */
+let msgUnreadTotal = 0;
+let msgChatOther = null;
+let msgPollTimer = null;
+let msgSearchSeq = 0;
+
+function msgEl(id) { return document.getElementById(id); }
+function renderMsgBadge() {
+  const badge = msgEl("profileMenuMessagesBadge");
+  if (!badge) return;
+  badge.textContent = msgUnreadTotal > 99 ? "99+" : msgUnreadTotal;
+  badge.classList.toggle("hidden", !msgUnreadTotal);
+}
+async function refreshMsgUnread() {
+  if (!currentAccount) { msgUnreadTotal = 0; renderMsgBadge(); return; }
+  try {
+    const data = await authApi("/api/messages/unread");
+    msgUnreadTotal = data.unread_total || 0;
+  } catch (error) { /* keep last known */ }
+  renderMsgBadge();
+}
+function msgAvatarText(name) {
+  const text = String(name || "K").trim();
+  return (text.charAt(0) || "K").toUpperCase();
+}
+function msgChatItem(other, lastBody, lastMine, lastAt, unread) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "msg-chat-item";
+  const avatar = document.createElement("span");
+  avatar.className = "msg-avatar";
+  avatar.textContent = msgAvatarText(other.name);
+  const main = document.createElement("span");
+  main.className = "msg-chat-main";
+  const top = document.createElement("span");
+  top.className = "msg-chat-top";
+  const name = document.createElement("span");
+  name.className = "msg-chat-name";
+  name.textContent = other.name || "KaiFlix User";
+  const time = document.createElement("span");
+  time.className = "msg-chat-time";
+  time.textContent = lastAt ? commentTimeAgo(lastAt) : "";
+  top.append(name, time);
+  const last = document.createElement("span");
+  last.className = "msg-chat-last" + (unread ? " unread" : "");
+  last.style.display = "block";
+  last.textContent = lastBody
+    ? ((lastMine ? "You: " : "") + lastBody)
+    : "Tap to start chatting";
+  main.append(top, last);
+  btn.append(avatar, main);
+  if (unread) {
+    const dot = document.createElement("span");
+    dot.className = "msg-unread-dot";
+    dot.textContent = unread > 99 ? "99+" : unread;
+    btn.appendChild(dot);
+  }
+  btn.addEventListener("click", () => openMsgChat(other));
+  return btn;
+}
+async function loadMsgChats() {
+  const list = msgEl("msgChatList");
+  if (!list) return;
+  try {
+    const data = await authApi("/api/messages/conversations");
+    msgUnreadTotal = data.unread_total || 0;
+    renderMsgBadge();
+    list.replaceChildren();
+    const chats = Array.isArray(data.conversations) ? data.conversations : [];
+    if (!chats.length) {
+      const empty = document.createElement("div");
+      empty.className = "profile-empty";
+      empty.textContent = "No chats yet. Type a member's exact name above to say hello. ✉️";
+      list.appendChild(empty);
+      return;
+    }
+    chats.forEach(c => list.appendChild(
+      msgChatItem(c.other, c.last_body, c.last_mine, c.last_at, c.unread)));
+  } catch (error) {
+    profileMsg("msgListMsg", error.message || "Could not load messages.");
+  }
+}
+async function searchMsgMembers() {
+  const input = msgEl("msgSearchInput");
+  const results = msgEl("msgSearchResults");
+  const q = input.value.trim();
+  const mine = ++msgSearchSeq;
+  if (q.length < 1) { results.replaceChildren(); return; }
+  try {
+    const data = await authApi(
+      "/api/messages/search?q=" + encodeURIComponent(q));
+    if (mine !== msgSearchSeq) return;
+    results.replaceChildren();
+    const users = Array.isArray(data.users) ? data.users : [];
+    if (!users.length) {
+      const empty = document.createElement("div");
+      empty.className = "profile-empty";
+      empty.textContent = "No member found. Type the exact name.";
+      results.appendChild(empty);
+      return;
+    }
+    users.forEach(u => results.appendChild(msgChatItem(u, "", false, null, 0)));
+  } catch (error) {
+    if (mine === msgSearchSeq) {
+      profileMsg("msgListMsg", error.message || "Search failed.");
+    }
+  }
+}
+function renderMsgThread(messages) {
+  const thread = msgEl("msgThread");
+  thread.replaceChildren();
+  if (!messages.length) {
+    const empty = document.createElement("div");
+    empty.className = "profile-empty";
+    empty.textContent = "No messages yet. Say hello! 👋";
+    thread.appendChild(empty);
+    return;
+  }
+  messages.forEach(m => {
+    const bubble = document.createElement("div");
+    bubble.className = "msg-bubble" + (m.mine ? " mine" : "");
+    bubble.dataset.messageId = m.id;
+    const text = document.createElement("span");
+    text.textContent = m.body;
+    const meta = document.createElement("span");
+    meta.className = "msg-meta";
+    meta.textContent = commentTimeAgo(m.created_at) +
+      (m.mine ? (m.read_at ? " · Seen" : " · Sent") : "");
+    bubble.append(text, meta);
+    if (!m.mine) {
+      const report = document.createElement("button");
+      report.type = "button";
+      report.className = "msg-report hidden";
+      report.textContent = "🚩 Report this message";
+      report.addEventListener("click", event => {
+        event.stopPropagation();
+        reportMsgUser(m.id);
+      });
+      bubble.appendChild(report);
+      bubble.title = "Tap to report";
+      bubble.addEventListener("click", () =>
+        report.classList.toggle("hidden"));
+    }
+    thread.appendChild(bubble);
+  });
+  thread.scrollTop = thread.scrollHeight;
+}
+function renderMsgChatState(data) {
+  msgChatOther = data.other;
+  msgEl("msgChatName").textContent = data.other.name || "KaiFlix User";
+  msgEl("msgChatAvatar").textContent = msgAvatarText(data.other.name);
+  const blockBtn = msgEl("msgBlockBtn");
+  blockBtn.textContent = data.blocked_by_me ? "✅ Unblock" : "🚫 Block";
+  const note = msgEl("msgBlockedNote");
+  const composer = msgEl("msgComposer");
+  if (data.blocked_by_me) {
+    note.textContent = "🚫 You blocked this user. Unblock to send a message.";
+    note.classList.remove("hidden");
+    composer.classList.add("hidden");
+  } else if (data.blocked_me) {
+    note.textContent = "You cannot message this user.";
+    note.classList.remove("hidden");
+    composer.classList.add("hidden");
+  } else if (data.other.banned) {
+    note.textContent = "This account is banned.";
+    note.classList.remove("hidden");
+    composer.classList.add("hidden");
+  } else {
+    note.classList.add("hidden");
+    composer.classList.remove("hidden");
+  }
+  renderMsgThread(Array.isArray(data.messages) ? data.messages : []);
+}
+async function loadMsgThread(silent) {
+  if (!msgChatOther) return;
+  try {
+    const data = await authApi("/api/messages/thread/" + msgChatOther.id);
+    const input = msgEl("msgInput");
+    const keepFocus = document.activeElement === input;
+    renderMsgChatState(data);
+    if (keepFocus) input.focus();
+    refreshMsgUnread();
+  } catch (error) {
+    if (!silent) profileMsg("msgChatMsg", error.message || "Could not load chat.");
+  }
+}
+function stopMsgPolling() {
+  if (msgPollTimer) { clearInterval(msgPollTimer); msgPollTimer = null; }
+}
+function startMsgPolling() {
+  stopMsgPolling();
+  msgPollTimer = setInterval(() => {
+    if (msgEl("profileModal").classList.contains("hidden")) {
+      stopMsgPolling(); return;
+    }
+    if (profilePage === "chat") loadMsgThread(true);
+    else if (profilePage === "messages") loadMsgChats();
+    else refreshMsgUnread();
+  }, 15000);
+}
+async function openMsgChat(other) {
+  msgChatOther = other;
+  profileMsg("msgChatMsg", "");
+  msgEl("msgInput").value = "";
+  showProfilePage("chat", false);
+  msgEl("msgChatName").textContent = other.name || "KaiFlix User";
+  msgEl("msgChatAvatar").textContent = msgAvatarText(other.name);
+  await loadMsgThread(false);
+}
+async function sendMsg() {
+  if (!msgChatOther) return;
+  const input = msgEl("msgInput");
+  const text = input.value.trim();
+  if (!text) return;
+  const btn = msgEl("msgSendBtn");
+  btn.disabled = true;
+  profileMsg("msgChatMsg", "");
+  try {
+    await authApi("/api/messages/thread/" + msgChatOther.id, {
+      method: "POST", body: JSON.stringify({ body: text }) });
+    input.value = "";
+    await loadMsgThread(true);
+  } catch (error) {
+    profileMsg("msgChatMsg", error.message || "Could not send message.");
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+async function reportMsgUser(messageId) {
+  if (!msgChatOther) return;
+  const reason = window.prompt(
+    messageId
+      ? "Report this message to the admin? You can write a reason (optional):"
+      : "Report this user to the admin? You can write a reason (optional):",
+    "");
+  if (reason === null) return;
+  try {
+    await authApi("/api/messages/report", {
+      method: "POST",
+      body: JSON.stringify({
+        user_id: msgChatOther.id,
+        message_id: messageId || null,
+        reason: reason.trim(),
+      }) });
+    profileMsg("msgChatMsg",
+      "✅ Reported. The admin will check it.", true);
+  } catch (error) {
+    profileMsg("msgChatMsg", error.message || "Could not report.");
+  }
+}
+(function initMessenger() {
+  const search = msgEl("msgSearchInput");
+  let timer = null;
+  if (search) search.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(searchMsgMembers, 300);
+  });
+  const back = msgEl("msgChatBack");
+  if (back) back.addEventListener("click", () => {
+    showProfilePage("messages", true);
+    loadMsgChats();
+  });
+  const send = msgEl("msgSendBtn");
+  if (send) send.addEventListener("click", sendMsg);
+  const input = msgEl("msgInput");
+  if (input) input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendMsg();
+    }
+  });
+  const blockBtn = msgEl("msgBlockBtn");
+  if (blockBtn) blockBtn.addEventListener("click", async () => {
+    if (!msgChatOther) return;
+    const unblocking = blockBtn.textContent.includes("Unblock");
+    if (!unblocking && !window.confirm(
+      "Block " + (msgChatOther.name || "this user") +
+      "? They will not be able to message you.")) return;
+    blockBtn.disabled = true;
+    try {
+      await authApi("/api/messages/block/" + msgChatOther.id,
+        { method: unblocking ? "DELETE" : "POST", body: "{}" });
+      await loadMsgThread(true);
+      profileMsg("msgChatMsg",
+        unblocking ? "✅ Unblocked." : "🚫 Blocked.", true);
+    } catch (error) {
+      profileMsg("msgChatMsg", error.message || "Could not update block.");
+    } finally {
+      blockBtn.disabled = false;
+    }
+  });
+  const reportBtn = msgEl("msgReportBtn");
+  if (reportBtn) reportBtn.addEventListener("click", () => reportMsgUser(null));
+})();
+window.__kfRefreshMsgUnread = refreshMsgUnread;
+window.__kfOpenMsgChat = openMsgChat;
 const profileOpenBtn = document.getElementById("authOpenProfile");
 if (profileOpenBtn) profileOpenBtn.addEventListener("click", openProfile);
 
