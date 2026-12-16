@@ -383,6 +383,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#reportsPanel">🚩 Reports</a>
 <a href="#requestsPanel">✦ Requests</a>
 <a href="#usersPanel">👤 Users</a>
+<a href="#commentsPanel">💬 Comments</a>
 <a href="#backfillPanel">🧩 Metadata Backfill</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 <button id="logoutBtn" type="button" class="secondary side-logout">🚪 Logout</button>
@@ -401,6 +402,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#reportsPanel">🚩 Reports</a>
 <a href="#requestsPanel">✦ Requests</a>
 <a href="#usersPanel">👤 Users</a>
+<a href="#commentsPanel">💬 Comments</a>
 <a href="#backfillPanel">🧩 Backfill</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 </nav>
@@ -443,6 +445,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a class="btn-link" href="#reportsPanel">🚩 Reports</a>
 <a class="btn-link" href="#requestsPanel">✦ Requests</a>
 <a class="btn-link" href="#usersPanel">👤 Users</a>
+<a class="btn-link" href="#commentsPanel">💬 Comments</a>
 <a class="btn-link" href="#backfillPanel">🧩 Metadata Backfill</a>
 <a class="btn-link" href="#announcementsPanel">📣 Announcements</a>
 </div>
@@ -784,6 +787,17 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <button id="loadUsers" class="secondary full" type="button">🔄 Load Users</button>
 <div id="usersMessage" class="message hint">Press Load Users to see accounts.</div>
 <div id="adminUserList"></div>
+</section>
+
+<section class="panel" id="commentsPanel" data-view="comments">
+<h2>💬 Comment Moderation</h2>
+<p class="hint">Reported comments first. Delete a bad comment, dismiss a report, or ban the author from the Users panel.</p>
+<button id="loadComments" class="secondary full" type="button">🔄 Load Comments</button>
+<div id="commentsMessage" class="message hint">Press Load Comments to see reported and recent comments.</div>
+<h3>🚩 Reported Comments</h3>
+<div id="commentReportList"></div>
+<h3>🕒 Recent Comments</h3>
+<div id="adminCommentList"></div>
 </section>
 <section class="panel" id="backfillPanel" data-view="backfill">
 <h2>🧩 Metadata Backfill</h2>
@@ -3049,9 +3063,9 @@ $("backfillStart").addEventListener("click",async()=>{
     dashboardPanel:"home",loginPanel:"home",addPanel:"home",
     catalogPanel:"catalog",editPanel:"catalog",seriesPanel:"catalog",episodePanel:"catalog",
     genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports",
-    requestsPanel:"requests",usersPanel:"users",backfillPanel:"backfill",announcementsPanel:"announcements"
+    requestsPanel:"requests",usersPanel:"users",commentsPanel:"comments",backfillPanel:"backfill",announcementsPanel:"announcements"
   };
-  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
+  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",comments:"commentsPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
   var currentView="home";
   function setActiveNav(view){
     document.querySelectorAll(".side-nav a,.topnav a").forEach(function(x){
@@ -3474,6 +3488,94 @@ $("backfillStart").addEventListener("click",async()=>{
       else if(u)u.banned=(act==="ban");
       render();
       msg(act==="delete"?"Account deleted.":act==="ban"?"Account banned.":"Account unbanned.");
+    }).catch(function(err){btn.disabled=false;msg(err.message,"error");});
+  });
+})();
+</script>
+
+<style>
+.comment-card{border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;background:rgba(255,255,255,.03)}
+.comment-card.reported{border-color:rgba(255,46,77,.55)}
+.comment-card .comment-text{margin:8px 0;line-height:1.7;white-space:pre-line;word-break:break-word}
+.comment-card .meta{opacity:.85;font-size:13px;line-height:1.6;word-break:break-word}
+.comment-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.comment-actions button,.comment-actions a{flex:1;min-width:120px;text-align:center}
+</style>
+
+<script>
+/* ===== Admin comment moderation ===== */
+(function(){
+  var reports=[], comments=[];
+  function esc(x){return String(x||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function pw(){var el=document.getElementById("password");return el?el.value:"";}
+  function opts(method,body){
+    var o={method:method,headers:{"X-Admin-Password":pw()}};
+    if(body){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(body);}
+    return o;
+  }
+  function msg(t,cls){var el=document.getElementById("commentsMessage");if(el){el.textContent=t;el.className="message hint "+(cls||"");}}
+  function card(c,extra){
+    return '<article class="comment-card'+(extra?" reported":"")+'" data-comment-id="'+c.comment_id+'">'
+      +'<div class="user-head"><div class="user-name">💬 '+esc(c.author.name)+'</div>'
+      +(c.author.banned?'<span class="banned-badge">🚫 Banned</span>':"")
+      +(c.pending_reports?'<span class="banned-badge">🚩 '+Number(c.pending_reports)+' report(s)</span>':"")
+      +'</div>'
+      +'<p class="meta">'+esc(c.author.email)+' · on <b>'+esc(c.title_name)+'</b>'
+      +(c.parent_id?" · reply":"")+' · '+esc(String(c.created_at||"").slice(0,16).replace("T"," "))+'</p>'
+      +'<p class="comment-text">'+esc(c.body)+'</p>'
+      +(extra||"")
+      +'<div class="comment-actions">'
+      +'<button type="button" class="danger" data-cact="delete-comment" data-id="'+c.comment_id+'">🗑️ Delete Comment</button>'
+      +'<a class="btn-link" href="#usersPanel">👤 Ban in Users</a>'
+      +'</div></article>';
+  }
+  function render(){
+    var rbox=document.getElementById("commentReportList");
+    var cbox=document.getElementById("adminCommentList");
+    if(rbox){
+      rbox.innerHTML=reports.length?reports.map(function(r){
+        var extra='<p class="meta">🚩 Reported by <b>'+esc(r.reporter.name)+'</b> ('+esc(r.reporter.email)+')'
+          +(r.reason?' · Reason: '+esc(r.reason):"")+'</p>'
+          +'<div class="comment-actions"><button type="button" class="secondary" data-cact="dismiss" data-id="'+r.report_id+'">✅ Dismiss Report</button></div>';
+        return card(r,extra);
+      }).join(""):'<p class="hint">No pending comment reports. 🎉</p>';
+    }
+    if(cbox){
+      cbox.innerHTML=comments.length?comments.map(function(c){return card(c,"");}).join("")
+        :'<p class="hint">No comments yet.</p>';
+    }
+  }
+  function load(){
+    if(!pw()){msg("Log in as admin first.","error");return;}
+    msg("Loading comments...");
+    api("/admin/comments",opts("GET")).then(function(data){
+      reports=(data&&data.reports)||[];
+      comments=(data&&data.comments)||[];
+      render();
+      msg("Pending reports: "+reports.length+" · Recent comments: "+comments.length);
+    }).catch(function(e){msg(e.message,"error");});
+  }
+  var loadBtn=document.getElementById("loadComments");
+  if(loadBtn)loadBtn.addEventListener("click",load);
+  var panel=document.getElementById("commentsPanel");
+  if(panel)panel.addEventListener("click",function(e){
+    var btn=e.target.closest?e.target.closest("button[data-cact]"):null;
+    if(!btn)return;
+    var id=Number(btn.getAttribute("data-id"));
+    var act=btn.getAttribute("data-cact");
+    if(act==="delete-comment"&&!confirm("Delete this comment? Its replies will also be deleted."))return;
+    btn.disabled=true;
+    var call=act==="dismiss"
+      ? api("/admin/comment-reports/"+id+"/dismiss",opts("POST",{}))
+      : api("/admin/comments/"+id,opts("DELETE"));
+    call.then(function(){
+      if(act==="dismiss")reports=reports.filter(function(r){return r.report_id!==id;});
+      else{
+        reports=reports.filter(function(r){return r.comment_id!==id;});
+        comments=comments.filter(function(c){return c.comment_id!==id;});
+      }
+      render();
+      msg(act==="dismiss"?"Report dismissed.":"Comment deleted.");
     }).catch(function(err){btn.disabled=false;msg(err.message,"error");});
   });
 })();

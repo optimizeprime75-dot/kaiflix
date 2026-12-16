@@ -1589,10 +1589,255 @@ async function handleAdminUserAction(request, env, path) {
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM user_watchlist WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM user_recent WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM comment_reactions WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM comment_reports WHERE reporter_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM comment_reactions WHERE comment_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM comment_reports WHERE comment_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM comments WHERE parent_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM comments WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
   ]);
   return privateJson({ success: true, id, deleted: true });
 }
+
+/* ---------- COMMENTS (account users only write; guests read) ---------- */
+
+const COMMENT_REACTIONS = ["heart", "like", "laugh"];
+const COMMENT_MAX_LENGTH = 1000;
+const COMMENT_REPORT_REASON_MAX = 300;
+
+async function commentUser(request, env) {
+  const user = await currentUser(request, env);
+  if (!user) return { error: privateJson({ error: "Please log in to comment" }, 401) };
+  if (user.banned) return { error: privateJson({ error: "Your account is banned" }, 403) };
+  return { user };
+}
+
+function commentRow(r, viewerId) {
+  return {
+    id: r.id, title_id: r.title_id, parent_id: r.parent_id || null,
+    body: r.body, created_at: r.created_at,
+    author: { id: r.user_id, name: r.author_name || "KaiFlix User" },
+    mine: viewerId !== null && Number(r.user_id) === Number(viewerId),
+    reactions: { heart: r.heart_count || 0, like: r.like_count || 0, laugh: r.laugh_count || 0 },
+    my_reactions: r.my_reactions ? r.my_reactions.split(",") : [],
+    reply_count: r.reply_count || 0,
+  };
+}
+
+const COMMENT_SELECT = `
+  SELECT c.id, c.title_id, c.parent_id, c.body, c.created_at, c.user_id,
+         u.name AS author_name,
+         (SELECT COUNT(*) FROM comment_reactions x WHERE x.comment_id = c.id AND x.reaction = 'heart') AS heart_count,
+         (SELECT COUNT(*) FROM comment_reactions x WHERE x.comment_id = c.id AND x.reaction = 'like') AS like_count,
+         (SELECT COUNT(*) FROM comment_reactions x WHERE x.comment_id = c.id AND x.reaction = 'laugh') AS laugh_count,
+         (SELECT GROUP_CONCAT(x.reaction) FROM comment_reactions x WHERE x.comment_id = c.id AND x.user_id = ?) AS my_reactions,
+         (SELECT COUNT(*) FROM comments rp WHERE rp.parent_id = c.id) AS reply_count
+  FROM comments c JOIN users u ON u.id = c.user_id`;
+
+async function handleTitleComments(request, env, titleId) {
+  if (request.method === "GET") {
+    const viewer = await currentUser(request, env);
+    const viewerId = viewer && !viewer.banned ? viewer.id : -1;
+    const result = await env.DB.prepare(
+      COMMENT_SELECT + " WHERE c.title_id = ? ORDER BY c.id ASC LIMIT 500"
+    ).bind(viewerId, titleId).all();
+    const rows = result.results.map(r => commentRow(r, viewerId === -1 ? null : viewerId));
+    const byId = new Map(rows.map(r => [r.id, Object.assign(r, { replies: [] })]));
+    const top = [];
+    for (const row of rows) {
+      if (row.parent_id && byId.has(row.parent_id)) byId.get(row.parent_id).replies.push(row);
+      else if (!row.parent_id) top.push(row);
+    }
+    top.sort((a, b) => b.id - a.id);
+    return privateJson({ comments: top, count: rows.length });
+  }
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const { user, error } = await commentUser(request, env);
+  if (error) return error;
+  const title = await env.DB.prepare("SELECT id FROM titles WHERE id = ?").bind(titleId).first();
+  if (!title) return privateJson({ error: "Title not found" }, 404);
+  const { body, error: bodyError } = await readBody(request);
+  if (bodyError) return privateJson({ error: bodyError }, 400);
+  const text = typeof body.body === "string" ? body.body.trim() : "";
+  if (!text) return privateJson({ error: "Comment cannot be empty" }, 400);
+  if (text.length > COMMENT_MAX_LENGTH) {
+    return privateJson({ error: "Comment is too long (max " + COMMENT_MAX_LENGTH + " characters)" }, 400);
+  }
+  let parentId = null;
+  if (body.parent_id !== undefined && body.parent_id !== null) {
+    parentId = Number(body.parent_id);
+    if (!Number.isSafeInteger(parentId) || parentId <= 0) {
+      return privateJson({ error: "Invalid parent comment" }, 400);
+    }
+    const parent = await env.DB.prepare(
+      "SELECT id, title_id, parent_id FROM comments WHERE id = ?").bind(parentId).first();
+    if (!parent || Number(parent.title_id) !== titleId) {
+      return privateJson({ error: "Parent comment not found" }, 404);
+    }
+    if (parent.parent_id) {
+      return privateJson({ error: "Replies cannot have replies" }, 400);
+    }
+  }
+  const recent = await env.DB.prepare(
+    `SELECT COUNT(*) AS c FROM comments
+     WHERE user_id = ? AND created_at >= datetime('now', '-1 minute')`
+  ).bind(user.id).first();
+  if (recent && recent.c >= 5) {
+    return privateJson({ error: "Too many comments. Please wait a minute." }, 429);
+  }
+  const inserted = await env.DB.prepare(
+    "INSERT INTO comments (title_id, user_id, parent_id, body) VALUES (?, ?, ?, ?)"
+  ).bind(titleId, user.id, parentId, text).run();
+  const row = await env.DB.prepare(COMMENT_SELECT + " WHERE c.id = ?")
+    .bind(user.id, inserted.meta.last_row_id).first();
+  return privateJson({ comment: Object.assign(commentRow(row, user.id), { replies: [] }) }, 201);
+}
+
+async function handleCommentAction(request, env, path) {
+  const match = path.match(/^\/api\/comments\/(\d+)(?:\/(react|report))?$/);
+  const id = Number(match[1]);
+  const action = match[2] || "";
+  const { user, error } = await commentUser(request, env);
+  if (error) return error;
+  const comment = await env.DB.prepare(
+    "SELECT id, user_id, parent_id FROM comments WHERE id = ?").bind(id).first();
+  if (!comment) return privateJson({ error: "Comment not found" }, 404);
+
+  if (!action) {
+    if (request.method !== "DELETE") return json({ error: "Method not allowed" }, 405);
+    if (Number(comment.user_id) !== Number(user.id)) {
+      return privateJson({ error: "You can only delete your own comment" }, 403);
+    }
+    await deleteCommentCascade(env, id);
+    return privateJson({ success: true, id, deleted: true });
+  }
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const { body, error: bodyError } = await readBody(request);
+  if (bodyError) return privateJson({ error: bodyError }, 400);
+
+  if (action === "react") {
+    if (!COMMENT_REACTIONS.includes(body.reaction)) {
+      return privateJson({ error: "Unknown reaction" }, 400);
+    }
+    const existing = await env.DB.prepare(
+      "SELECT reaction FROM comment_reactions WHERE comment_id = ? AND user_id = ? AND reaction = ?"
+    ).bind(id, user.id, body.reaction).first();
+    if (existing) {
+      await env.DB.prepare(
+        "DELETE FROM comment_reactions WHERE comment_id = ? AND user_id = ? AND reaction = ?"
+      ).bind(id, user.id, body.reaction).run();
+    } else {
+      await env.DB.prepare(
+        "INSERT INTO comment_reactions (comment_id, user_id, reaction) VALUES (?, ?, ?)"
+      ).bind(id, user.id, body.reaction).run();
+    }
+    const counts = await env.DB.prepare(
+      `SELECT reaction, COUNT(*) AS c FROM comment_reactions
+       WHERE comment_id = ? GROUP BY reaction`).bind(id).all();
+    const reactions = { heart: 0, like: 0, laugh: 0 };
+    counts.results.forEach(r => { reactions[r.reaction] = r.c; });
+    const mine = await env.DB.prepare(
+      "SELECT reaction FROM comment_reactions WHERE comment_id = ? AND user_id = ?"
+    ).bind(id, user.id).all();
+    return privateJson({ success: true, id, reactions,
+      my_reactions: mine.results.map(r => r.reaction) });
+  }
+
+  // report
+  if (Number(comment.user_id) === Number(user.id)) {
+    return privateJson({ error: "You cannot report your own comment" }, 400);
+  }
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (reason.length > COMMENT_REPORT_REASON_MAX) {
+    return privateJson({ error: "Reason is too long" }, 400);
+  }
+  const existing = await env.DB.prepare(
+    "SELECT id FROM comment_reports WHERE comment_id = ? AND reporter_id = ?"
+  ).bind(id, user.id).first();
+  if (existing) return privateJson({ error: "You already reported this comment" }, 409);
+  const inserted = await env.DB.prepare(
+    "INSERT INTO comment_reports (comment_id, reporter_id, reason) VALUES (?, ?, ?)"
+  ).bind(id, user.id, reason || null).run();
+  return privateJson({ success: true, report_id: inserted.meta.last_row_id }, 201);
+}
+
+async function deleteCommentCascade(env, id) {
+  const replies = await env.DB.prepare(
+    "SELECT id FROM comments WHERE parent_id = ?").bind(id).all();
+  const ids = [id, ...replies.results.map(r => r.id)];
+  const statements = [];
+  for (const cid of ids) {
+    statements.push(env.DB.prepare("DELETE FROM comment_reactions WHERE comment_id = ?").bind(cid));
+    statements.push(env.DB.prepare("DELETE FROM comment_reports WHERE comment_id = ?").bind(cid));
+  }
+  statements.push(env.DB.prepare("DELETE FROM comments WHERE parent_id = ?").bind(id));
+  statements.push(env.DB.prepare("DELETE FROM comments WHERE id = ?").bind(id));
+  await env.DB.batch(statements);
+}
+
+/* Admin moderation: reported comments + recent comments. */
+async function handleAdminComments(request, env, path) {
+  if (path === "/api/admin/comments") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    const reports = await env.DB.prepare(
+      `SELECT r.id AS report_id, r.reason, r.status, r.created_at AS reported_at,
+              r.reporter_id, ru.name AS reporter_name, ru.email AS reporter_email,
+              c.id AS comment_id, c.body, c.title_id, c.parent_id, c.created_at,
+              c.user_id AS author_id, au.name AS author_name, au.email AS author_email,
+              au.banned AS author_banned, t.title AS title_name
+       FROM comment_reports r
+       JOIN comments c ON c.id = r.comment_id
+       JOIN users ru ON ru.id = r.reporter_id
+       JOIN users au ON au.id = c.user_id
+       LEFT JOIN titles t ON t.id = c.title_id
+       WHERE r.status = 'Pending' ORDER BY r.id DESC LIMIT 500`).all();
+    const recent = await env.DB.prepare(
+      `SELECT c.id AS comment_id, c.body, c.title_id, c.parent_id, c.created_at,
+              c.user_id AS author_id, au.name AS author_name, au.email AS author_email,
+              au.banned AS author_banned, t.title AS title_name,
+              (SELECT COUNT(*) FROM comment_reports r WHERE r.comment_id = c.id AND r.status = 'Pending') AS pending_reports
+       FROM comments c JOIN users au ON au.id = c.user_id
+       LEFT JOIN titles t ON t.id = c.title_id
+       ORDER BY c.id DESC LIMIT 100`).all();
+    const shape = r => ({
+      comment_id: r.comment_id, body: r.body, title_id: r.title_id,
+      title_name: r.title_name || ("Title #" + r.title_id),
+      parent_id: r.parent_id || null, created_at: r.created_at,
+      author: { id: r.author_id, name: r.author_name || "KaiFlix User",
+                email: r.author_email, banned: Boolean(r.author_banned) },
+    });
+    return privateJson({
+      reports: reports.results.map(r => Object.assign(shape(r), {
+        report_id: r.report_id, reason: r.reason || "", reported_at: r.reported_at,
+        reporter: { id: r.reporter_id, name: r.reporter_name || "KaiFlix User",
+                    email: r.reporter_email },
+      })),
+      comments: recent.results.map(r => Object.assign(shape(r),
+        { pending_reports: r.pending_reports || 0 })),
+    });
+  }
+  const dismiss = path.match(/^\/api\/admin\/comment-reports\/(\d+)\/dismiss$/);
+  if (dismiss) {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const result = await env.DB.prepare(
+      "UPDATE comment_reports SET status = 'Dismissed' WHERE id = ?"
+    ).bind(Number(dismiss[1])).run();
+    if (!result.meta.changes) return privateJson({ error: "Report not found" }, 404);
+    return privateJson({ success: true, report_id: Number(dismiss[1]), dismissed: true });
+  }
+  const del = path.match(/^\/api\/admin\/comments\/(\d+)$/);
+  if (del) {
+    if (request.method !== "DELETE") return json({ error: "Method not allowed" }, 405);
+    const id = Number(del[1]);
+    const comment = await env.DB.prepare("SELECT id FROM comments WHERE id = ?").bind(id).first();
+    if (!comment) return privateJson({ error: "Comment not found" }, 404);
+    await deleteCommentCascade(env, id);
+    return privateJson({ success: true, id, deleted: true });
+  }
+  return json({ error: "Not found" }, 404);
+}
+
 
 export default {
   async fetch(request, env) {
@@ -1681,6 +1926,14 @@ export default {
       const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent" || path === "/api/user/theme";
       const isAdminUsersRoute = path === "/api/admin/users" ||
         /^\/api\/admin\/users\/\d+(?:\/ban)?$/.test(path);
+      // Comments: reading is public, writing needs a logged-in account
+      // (checked inside the handler), never the admin password.
+      const titleCommentsMatch = path.match(/^\/api\/titles\/(\d+)\/comments$/);
+      const isCommentRoute = Boolean(titleCommentsMatch) ||
+        /^\/api\/comments\/\d+(?:\/(?:react|report))?$/.test(path);
+      const isAdminCommentsRoute = path === "/api/admin/comments" ||
+        /^\/api\/admin\/comments\/\d+$/.test(path) ||
+        /^\/api\/admin\/comment-reports\/\d+\/dismiss$/.test(path);
 
       // Announcement admin routes are protected for every method, including
       // GET. The only public announcement route is the active list below.
@@ -1695,7 +1948,8 @@ export default {
         !isPublicRequestSubmit &&
         !isAuthRoute &&
         !isUserRoute &&
-        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute)
+        !isCommentRoute &&
+        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute || isAdminCommentsRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
@@ -1729,6 +1983,11 @@ export default {
         }
         return handleAdminUserAction(request, env, path);
       }
+      if (titleCommentsMatch) {
+        return handleTitleComments(request, env, Number(titleCommentsMatch[1]));
+      }
+      if (isCommentRoute) return handleCommentAction(request, env, path);
+      if (isAdminCommentsRoute) return handleAdminComments(request, env, path);
 
       /* ---------- ADMIN TMDB PROXY (admin only) ---------- */
 

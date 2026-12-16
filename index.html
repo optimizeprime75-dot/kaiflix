@@ -1314,6 +1314,63 @@ nav a.active{background:rgba(var(--th-rgb,34,211,238),.18);color:#fff}
   .theme-pop[hidden]{display:none}
 }
 @media(max-width:700px){.theme-pop{display:none}}
+
+/* ===== COMMENTS (account users; theme-aware, no backdrop blur) ===== */
+.comments-section{margin:34px 0 8px;padding:22px;border-radius:22px;
+  border:1px solid rgba(var(--th-rgb,34,211,238),.28);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.10),rgba(255,255,255,.03) 55%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 18px 44px rgba(0,0,0,.35)}
+.comments-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 6px}
+.comments-head h2{margin:0;font-size:20px;color:#fff}
+.comments-count{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;color:#fff;
+  background:rgba(var(--th-rgb,34,211,238),.22);border:1px solid rgba(var(--th-rgb,34,211,238),.45)}
+.comments-note{margin:0 0 16px;color:var(--muted);font-size:12px;line-height:1.6}
+.comment-login{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px;border-radius:16px;
+  border:1px dashed rgba(var(--th-rgb,34,211,238),.45);background:rgba(0,0,0,.22);margin-bottom:18px}
+.comment-login p{margin:0;color:#dbe9f5;font-size:13px;line-height:1.6;flex:1 1 200px}
+.comment-composer{display:flex;gap:12px;margin-bottom:20px}
+.comment-avatar{flex:0 0 auto;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-weight:900;color:#fff;background:var(--th-grad,var(--accent-grad));
+  border:1px solid rgba(255,255,255,.4);font-size:15px}
+.comment-composer-main{flex:1;min-width:0}
+.comment-input{width:100%;box-sizing:border-box;resize:vertical;min-height:64px;padding:12px 14px;
+  border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.28);
+  color:#fff;font:inherit;font-size:14px;line-height:1.6}
+.comment-input:focus{outline:none;border-color:rgba(var(--th-rgb,34,211,238),.75);
+  box-shadow:0 0 0 3px rgba(var(--th-rgb,34,211,238),.22)}
+.comment-composer-bar{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.comment-char{color:var(--muted);font-size:11px;margin-right:auto}
+.comment-post-btn{padding:9px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.4);
+  background:var(--th-grad,var(--accent-grad));color:#fff;font-weight:800;font-size:13px;cursor:pointer}
+.comment-post-btn:disabled{opacity:.55;cursor:wait}
+.comment-msg{color:#fda4af;font-size:12px;line-height:1.5}
+.comment-msg.ok{color:#86efac}
+.comment-list{display:flex;flex-direction:column;gap:14px}
+.comment-item{display:flex;gap:12px;padding:14px;border-radius:16px;
+  border:1px solid rgba(255,255,255,.10);background:rgba(0,0,0,.20)}
+.comment-body-wrap{flex:1;min-width:0}
+.comment-meta{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.comment-author{font-weight:800;color:#fff;font-size:13px;overflow-wrap:anywhere}
+.comment-time{color:var(--muted);font-size:11px}
+.comment-text{margin:5px 0 10px;color:#e6eef8;font-size:14px;line-height:1.7;
+  white-space:pre-line;overflow-wrap:anywhere}
+.comment-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.comment-act{padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.05);color:#dbe9f5;font-size:12px;cursor:pointer;line-height:1.4}
+.comment-act:hover{border-color:rgba(var(--th-rgb,34,211,238),.6)}
+.comment-act.active{background:rgba(var(--th-rgb,34,211,238),.25);
+  border-color:rgba(var(--th-rgb,34,211,238),.75);color:#fff;font-weight:800}
+.comment-act.danger:hover{border-color:rgba(244,63,94,.7);color:#fda4af}
+.comment-replies{margin-top:12px;display:flex;flex-direction:column;gap:10px;
+  padding-left:14px;border-left:2px solid rgba(var(--th-rgb,34,211,238),.30)}
+.comment-replies .comment-item{padding:11px;background:rgba(255,255,255,.03)}
+.comment-reply-form{margin-top:12px}
+.comment-report-form{margin-top:10px;padding:12px;border-radius:12px;
+  border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.07)}
+.comment-report-form .comment-input{min-height:44px}
+.comments-empty{padding:22px;text-align:center;color:var(--muted);font-size:13px;line-height:1.7;
+  border:1px dashed rgba(255,255,255,.16);border-radius:16px}
+@media(max-width:700px){.comments-section{padding:16px 14px}.comment-avatar{width:32px;height:32px;font-size:13px}}
 </style>
 <script id="themeEarlyScript">
 (function(){try{var t=localStorage.getItem("kaiflixTheme");var ok=["cyan","red","purple","green","gold","pink","orange","teal","indigo","rose","lime","silver"];document.documentElement.dataset.theme=ok.indexOf(t)>=0?t:"cyan";}catch(e){document.documentElement.dataset.theme="cyan";}})();
@@ -3712,6 +3769,327 @@ function makeMoreLikeThis(t) {
   return section;
 }
 
+
+/* ---------- COMMENTS (logged-in users post/reply/react/report) ---------- */
+let commentsTitleId = null;
+let commentsData = [];
+
+async function commentApi(path, options) {
+  const response = await fetch(new URL(path, API_BASE_URL).href, Object.assign({
+    credentials: "same-origin",
+    headers: { "Accept": "application/json", "Content-Type": "application/json" },
+    cache: "no-store",
+  }, options || {}));
+  let data = {};
+  try { data = await response.json(); } catch (error) { /* keep empty */ }
+  if (!response.ok) {
+    const err = new Error(data.error || ("Request failed (" + response.status + ")"));
+    err.status = response.status;
+    throw err;
+  }
+  return data;
+}
+function commentsAccount() {
+  return (typeof currentAccount !== "undefined") ? currentAccount : null;
+}
+function commentTimeAgo(iso) {
+  const then = Date.parse(String(iso || "").replace(" ", "T") + "Z");
+  if (!Number.isFinite(then)) return "";
+  const mins = Math.max(0, Math.floor((Date.now() - then) / 60000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return mins + "m ago";
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return hours + "h ago";
+  const days = Math.floor(hours / 24);
+  if (days < 30) return days + "d ago";
+  return new Date(then).toLocaleDateString();
+}
+function commentAvatar(name) {
+  const el = document.createElement("div");
+  el.className = "comment-avatar";
+  el.textContent = (String(name || "K").trim().charAt(0) || "K").toUpperCase();
+  return el;
+}
+function commentComposer(placeholder, onSubmit, submitLabel) {
+  const wrap = document.createElement("div");
+  wrap.className = "comment-composer";
+  const user = commentsAccount();
+  wrap.appendChild(commentAvatar(user && (user.name || user.email)));
+  const main = document.createElement("div");
+  main.className = "comment-composer-main";
+  const input = document.createElement("textarea");
+  input.className = "comment-input";
+  input.maxLength = 1000;
+  input.placeholder = placeholder;
+  input.setAttribute("aria-label", placeholder);
+  const bar = document.createElement("div");
+  bar.className = "comment-composer-bar";
+  const count = document.createElement("span");
+  count.className = "comment-char";
+  count.textContent = "0 / 1000";
+  input.addEventListener("input", () => { count.textContent = input.value.length + " / 1000"; });
+  const msg = document.createElement("span");
+  msg.className = "comment-msg";
+  msg.setAttribute("role", "status");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "comment-post-btn";
+  btn.textContent = submitLabel || "Post Comment";
+  btn.addEventListener("click", async () => {
+    const text = input.value.trim();
+    if (!text) { msg.textContent = "Write something first."; return; }
+    btn.disabled = true; msg.textContent = ""; msg.classList.remove("ok");
+    try {
+      await onSubmit(text);
+      input.value = ""; count.textContent = "0 / 1000";
+    } catch (error) {
+      msg.textContent = error && error.message ? error.message : "Could not post. Try again.";
+    } finally { btn.disabled = false; }
+  });
+  bar.append(count, msg, btn);
+  main.append(input, bar);
+  wrap.appendChild(main);
+  return wrap;
+}
+
+const COMMENT_REACTION_LABELS = [["heart", "❤️"], ["like", "👍"], ["laugh", "😂"]];
+
+function makeCommentItem(comment, isReply) {
+  const item = document.createElement("div");
+  item.className = "comment-item";
+  item.dataset.commentId = comment.id;
+  item.appendChild(commentAvatar(comment.author && comment.author.name));
+  const wrap = document.createElement("div");
+  wrap.className = "comment-body-wrap";
+  const meta = document.createElement("div");
+  meta.className = "comment-meta";
+  const author = document.createElement("span");
+  author.className = "comment-author";
+  author.textContent = (comment.author && comment.author.name) || "KaiFlix User";
+  const time = document.createElement("span");
+  time.className = "comment-time";
+  time.textContent = commentTimeAgo(comment.created_at);
+  meta.append(author, time);
+  const text = document.createElement("p");
+  text.className = "comment-text";
+  text.textContent = comment.body || "";
+  const actions = document.createElement("div");
+  actions.className = "comment-actions";
+  const user = commentsAccount();
+
+  COMMENT_REACTION_LABELS.forEach(([key, emoji]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "comment-act comment-react" +
+      ((comment.my_reactions || []).includes(key) ? " active" : "");
+    btn.dataset.reaction = key;
+    const n = (comment.reactions && comment.reactions[key]) || 0;
+    btn.textContent = emoji + (n ? " " + n : "");
+    btn.setAttribute("aria-label", "React " + key);
+    btn.addEventListener("click", async () => {
+      if (!commentsAccount()) { openAuth(); return; }
+      btn.disabled = true;
+      try {
+        const data = await commentApi("/api/comments/" + comment.id + "/react",
+          { method: "POST", body: JSON.stringify({ reaction: key }) });
+        comment.reactions = data.reactions;
+        comment.my_reactions = data.my_reactions;
+        actions.querySelectorAll(".comment-react").forEach(b => {
+          const k = b.dataset.reaction;
+          const c = (comment.reactions && comment.reactions[k]) || 0;
+          const label = COMMENT_REACTION_LABELS.find(([r]) => r === k)[1];
+          b.textContent = label + (c ? " " + c : "");
+          b.classList.toggle("active", (comment.my_reactions || []).includes(k));
+        });
+      } catch (error) { /* keep counts */ }
+      btn.disabled = false;
+    });
+    actions.appendChild(btn);
+  });
+
+  if (!isReply) {
+    const replyBtn = document.createElement("button");
+    replyBtn.type = "button";
+    replyBtn.className = "comment-act comment-reply-btn";
+    replyBtn.textContent = "💬 Reply";
+    replyBtn.addEventListener("click", () => {
+      if (!commentsAccount()) { openAuth(); return; }
+      if (wrap.querySelector(".comment-reply-form")) return;
+      const form = commentComposer("Write a reply...", async (body) => {
+        const data = await commentApi("/api/titles/" + commentsTitleId + "/comments",
+          { method: "POST", body: JSON.stringify({ body, parent_id: comment.id }) });
+        comment.replies = comment.replies || [];
+        comment.replies.push(data.comment);
+        renderCommentsList();
+      }, "Post Reply");
+      form.classList.add("comment-reply-form");
+      wrap.appendChild(form);
+      form.querySelector("textarea").focus();
+    });
+    actions.appendChild(replyBtn);
+  }
+
+  if (user && comment.mine) {
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "comment-act danger comment-delete-btn";
+    del.textContent = "🗑 Delete";
+    del.addEventListener("click", async () => {
+      if (!confirm("Delete this comment?")) return;
+      del.disabled = true;
+      try {
+        await commentApi("/api/comments/" + comment.id, { method: "DELETE" });
+        commentsData = commentsData.filter(c => c.id !== comment.id);
+        commentsData.forEach(c => {
+          c.replies = (c.replies || []).filter(r => r.id !== comment.id);
+        });
+        renderCommentsList();
+      } catch (error) { del.disabled = false; }
+    });
+    actions.appendChild(del);
+  } else {
+    const report = document.createElement("button");
+    report.type = "button";
+    report.className = "comment-act danger comment-report-btn";
+    report.textContent = "🚩 Report";
+    report.addEventListener("click", () => {
+      if (!commentsAccount()) { openAuth(); return; }
+      if (wrap.querySelector(".comment-report-form")) return;
+      const form = document.createElement("div");
+      form.className = "comment-report-form";
+      const input = document.createElement("textarea");
+      input.className = "comment-input";
+      input.maxLength = 300;
+      input.placeholder = "Why are you reporting this comment? (optional)";
+      const bar = document.createElement("div");
+      bar.className = "comment-composer-bar";
+      const msg = document.createElement("span");
+      msg.className = "comment-msg";
+      msg.setAttribute("role", "status");
+      const send = document.createElement("button");
+      send.type = "button";
+      send.className = "comment-post-btn";
+      send.textContent = "Send Report";
+      send.addEventListener("click", async () => {
+        send.disabled = true;
+        try {
+          await commentApi("/api/comments/" + comment.id + "/report",
+            { method: "POST", body: JSON.stringify({ reason: input.value.trim() }) });
+          form.replaceChildren();
+          const done = document.createElement("p");
+          done.className = "comment-msg ok";
+          done.textContent = "✅ Report sent. Admin will check it.";
+          form.appendChild(done);
+        } catch (error) {
+          msg.textContent = error && error.message ? error.message : "Could not send report.";
+          send.disabled = false;
+        }
+      });
+      bar.append(msg, send);
+      form.append(input, bar);
+      wrap.appendChild(form);
+      input.focus();
+    });
+    actions.appendChild(report);
+  }
+
+  wrap.append(meta, text, actions);
+  if (!isReply && comment.replies && comment.replies.length) {
+    const replies = document.createElement("div");
+    replies.className = "comment-replies";
+    comment.replies.forEach(r => replies.appendChild(makeCommentItem(r, true)));
+    wrap.appendChild(replies);
+  }
+  item.appendChild(wrap);
+  return item;
+}
+
+function renderCommentsList() {
+  const list = document.getElementById("commentsList");
+  const countEl = document.getElementById("commentsCount");
+  if (!list) return;
+  const total = commentsData.reduce((n, c) => n + 1 + (c.replies ? c.replies.length : 0), 0);
+  if (countEl) countEl.textContent = total + (total === 1 ? " comment" : " comments");
+  list.replaceChildren();
+  if (!commentsData.length) {
+    const empty = document.createElement("div");
+    empty.className = "comments-empty";
+    empty.textContent = "No comments yet. Be the first to share your thoughts! 💬";
+    list.appendChild(empty);
+    return;
+  }
+  commentsData.forEach(c => list.appendChild(makeCommentItem(c, false)));
+}
+
+function renderCommentsAuth() {
+  const holder = document.getElementById("commentsComposer");
+  if (!holder) return;
+  holder.replaceChildren();
+  if (commentsAccount()) {
+    holder.appendChild(commentComposer("Share your thoughts about this title...", async (body) => {
+      const data = await commentApi("/api/titles/" + commentsTitleId + "/comments",
+        { method: "POST", body: JSON.stringify({ body }) });
+      commentsData.unshift(data.comment);
+      renderCommentsList();
+    }));
+  } else {
+    const box = document.createElement("div");
+    box.className = "comment-login";
+    const p = document.createElement("p");
+    p.textContent = "🔒 Log in with your KaiFlix account to comment, reply and react.";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "comment-post-btn";
+    btn.textContent = "Log In / Sign Up";
+    btn.addEventListener("click", () => openAuth());
+    box.append(p, btn);
+    holder.appendChild(box);
+  }
+  renderCommentsList();
+}
+window.__kfRefreshCommentsAuth = renderCommentsAuth;
+
+async function appendComments(t) {
+  commentsTitleId = t.id;
+  commentsData = [];
+  const section = document.createElement("section");
+  section.className = "comments-section";
+  section.id = "commentsSection";
+  const head = document.createElement("div");
+  head.className = "comments-head";
+  const heading = document.createElement("h2");
+  heading.textContent = "💬 Comments";
+  const count = document.createElement("span");
+  count.className = "comments-count";
+  count.id = "commentsCount";
+  count.textContent = "Loading...";
+  head.append(heading, count);
+  const note = document.createElement("p");
+  note.className = "comments-note";
+  note.textContent = "Be kind. Bad comments can be reported and removed by admin.";
+  const composer = document.createElement("div");
+  composer.id = "commentsComposer";
+  const list = document.createElement("div");
+  list.className = "comment-list";
+  list.id = "commentsList";
+  section.append(head, note, composer, list);
+  detailContent.appendChild(section);
+  renderCommentsAuth();
+  try {
+    const data = await commentApi("/api/titles/" + encodeURIComponent(t.id) + "/comments");
+    if (commentsTitleId !== t.id || !section.isConnected) return;
+    commentsData = Array.isArray(data.comments) ? data.comments : [];
+    renderCommentsList();
+  } catch (error) {
+    if (count) count.textContent = "";
+    list.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "comments-empty";
+    empty.textContent = "Comments could not be loaded right now.";
+    list.appendChild(empty);
+  }
+}
+
 // Adds More Like This under a detail page. On a direct /title/ID visit the
 // catalog may still be loading, so wait for it before deciding there is none.
 function appendMoreLikeThis(t) {
@@ -3865,6 +4243,7 @@ function renderMovieDetails(t) {
   content.appendChild(info);
   page.appendChild(content);
   detailContent.appendChild(page);
+  appendComments(t);
   appendMoreLikeThis(t);
 }
 
@@ -4027,6 +4406,7 @@ async function openTitle(id) {
       detailContent.appendChild(seasonList);
     }
 
+    appendComments(t);
     appendMoreLikeThis(t);
   } catch (error) {
     if (token !== routeToken) return;
@@ -4891,6 +5271,7 @@ async function mergeServerLists() {
 async function onLoggedIn(user) {
   currentAccount = user;
   renderAccountNav();
+  if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
   renderAuthModal();
   if (window.__kfSyncTheme) window.__kfSyncTheme();
   await mergeServerLists();
@@ -4983,6 +5364,7 @@ async function initAccount() {
     if (data.user) {
       currentAccount = data.user;
       renderAccountNav();
+      if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
       await mergeServerLists();
     }
   } catch (error) { /* guest mode */ }
@@ -5025,6 +5407,7 @@ document.getElementById("authLogout").addEventListener("click", async () => {
   currentAccount = null;
   renderAccountNav();
   renderAuthModal();
+  if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
 });
 initAccount();
 
