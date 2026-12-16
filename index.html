@@ -1445,6 +1445,18 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 .member-row{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:15px;
   border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04)}
 .member-row .msg-avatar{width:40px;height:40px;font-size:16px}
+.bell-btn[hidden],#menuNotifications[hidden]{display:none!important}
+.pick-row{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:15px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04);color:#fff}
+.pick-row.selected{border-color:rgba(var(--th-rgb,34,211,238),.7);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.16),rgba(255,255,255,.04))}
+.report-box label.pick-row{display:flex!important;margin:0;flex-wrap:nowrap}
+.pick-row input[type=checkbox]{width:20px!important;height:20px!important;padding:0!important;margin:0;flex:0 0 20px!important;accent-color:#0891b2;cursor:pointer}
+.pick-row .msg-avatar{width:40px;height:40px;font-size:16px}
+.pick-main{flex:1;min-width:0}
+.pick-name{display:block;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-presence{display:block;font-size:11.5px;font-weight:800;color:#8fa6bf}
+.pick-presence.on{color:#4ade80}
 @media(max-width:640px){
   #profilePageGroupChat .msg-thread{padding:14px 10px;border-radius:16px}
   .bell-btn{width:40px;height:40px}
@@ -2200,6 +2212,8 @@ body.comments-sheet-locked{overflow:hidden}
       <div class="profile-section">
         <label for="groupNameInput">Group name</label>
         <input id="groupNameInput" type="text" maxlength="60" placeholder="e.g. MCU Fans" autocomplete="off">
+        <h4 class="msg-section-title">Your chats</h4>
+        <div class="msg-list" id="groupChatPickList"></div>
         <label for="groupMemberSearch" style="margin-top:12px;display:block">Add members (exact name)</label>
         <div class="msg-search-row">
           <input id="groupMemberSearch" type="search" maxlength="80" placeholder="Type the exact name..." autocomplete="off" aria-label="Search members by exact name">
@@ -2242,6 +2256,9 @@ body.comments-sheet-locked{overflow:hidden}
       </div>
       <h4 class="msg-section-title">Members</h4>
       <div class="msg-list" id="groupMemberList"></div>
+      <h4 class="msg-section-title">Add from your chats</h4>
+      <div class="msg-list" id="groupAddPickList"></div>
+      <button type="button" class="report-submit hidden" id="groupAddPickBtn" style="margin-top:10px">Add selected</button>
       <label for="groupAddSearch" style="margin-top:14px;display:block">Add member (exact name)</label>
       <div class="msg-search-row">
         <input id="groupAddSearch" type="search" maxlength="80" placeholder="Type the exact name..." autocomplete="off" aria-label="Search member to add by exact name">
@@ -6458,6 +6475,7 @@ let msgPending = []; // optimistic bubbles not yet confirmed by server
 let msgServerMessages = [];
 let msgThreadSig = "";
 let msgChatsSig = "";
+let msgChatPartners = [];
 let msgPollBusy = false;
 let msgBubbleEls = new Map(); // message id -> bubble node (append-only)
 let msgChatEls = new Map(); // other user id -> chat list node
@@ -6587,6 +6605,7 @@ async function loadMsgChats() {
     if (sig === msgChatsSig && list.children.length) return;
     msgChatsSig = sig;
     const chats = Array.isArray(data.conversations) ? data.conversations : [];
+    msgChatPartners = chats.map(c => c.other).filter(Boolean);
     if (!chats.length) {
       msgChatEls.clear();
       list.replaceChildren();
@@ -7626,6 +7645,101 @@ async function reportGroupMessage(m) {
     profileMsg("groupChatMsg", error.message || "Could not report.");
   }
 }
+let groupAddPickSelected = new Set();
+async function ensureChatPartners() {
+  if (msgChatPartners.length || !currentAccount) return;
+  try {
+    const data = await authApi("/api/messages/conversations");
+    msgChatPartners = (Array.isArray(data.conversations) ? data.conversations : [])
+      .map(c => c.other).filter(Boolean);
+  } catch (error) { /* picker stays empty, search still works */ }
+}
+function pickRow(u, checked, onToggle) {
+  const row = document.createElement("label");
+  row.className = "pick-row" + (checked ? " selected" : "");
+  row.dataset.userId = u.id;
+  const box = document.createElement("input");
+  box.type = "checkbox"; box.checked = checked;
+  box.setAttribute("aria-label", "Select " + (u.name || "member"));
+  const avatar = document.createElement("span");
+  avatar.className = "avatar-wrap";
+  const inner = document.createElement("span");
+  inner.className = "msg-avatar";
+  inner.textContent = msgAvatarText(u.name);
+  avatar.appendChild(inner);
+  if (u.online) {
+    const dot = document.createElement("span");
+    dot.className = "online-dot"; dot.title = "Active now";
+    avatar.appendChild(dot);
+  }
+  const main = document.createElement("span");
+  main.className = "pick-main";
+  const name = document.createElement("span");
+  name.className = "pick-name";
+  name.textContent = u.name || "KaiFlix User";
+  const pres = document.createElement("span");
+  pres.className = "pick-presence" + (u.online ? " on" : "");
+  pres.textContent = presenceText(u) || "KaiFlix member";
+  main.append(name, pres);
+  row.append(box, avatar, main);
+  box.addEventListener("change", () => {
+    row.classList.toggle("selected", box.checked);
+    onToggle(u, box.checked);
+  });
+  return row;
+}
+async function renderGroupPickList() {
+  const list = msgEl("groupChatPickList");
+  if (!list) return;
+  await ensureChatPartners();
+  list.replaceChildren();
+  if (!msgChatPartners.length) {
+    const empty = document.createElement("div");
+    empty.className = "profile-empty";
+    empty.textContent = "No chats yet. Search the exact name below to add members.";
+    list.appendChild(empty);
+    return;
+  }
+  msgChatPartners.forEach(u => {
+    list.appendChild(pickRow(u,
+      groupCreateMembers.some(m => m.id === u.id), (user, on) => {
+        if (on && !groupCreateMembers.some(m => m.id === user.id)) {
+          groupCreateMembers.push(user);
+        } else if (!on) {
+          groupCreateMembers = groupCreateMembers.filter(m => m.id !== user.id);
+        }
+        renderGroupCreateChips();
+      }));
+  });
+}
+async function renderGroupAddPickList() {
+  const list = msgEl("groupAddPickList");
+  const btn = msgEl("groupAddPickBtn");
+  if (!list) return;
+  await ensureChatPartners();
+  const memberIds = new Set(groupMembersCache.map(m => m.id));
+  const candidates = msgChatPartners.filter(u => !memberIds.has(u.id));
+  groupAddPickSelected = new Set(
+    [...groupAddPickSelected].filter(id => candidates.some(u => u.id === id)));
+  list.replaceChildren();
+  if (!candidates.length) {
+    const empty = document.createElement("div");
+    empty.className = "profile-empty";
+    empty.textContent = msgChatPartners.length
+      ? "All your chat partners are already in this group."
+      : "No chats yet. Search the exact name below to add a member.";
+    list.appendChild(empty);
+  } else {
+    candidates.forEach(u => {
+      list.appendChild(pickRow(u, groupAddPickSelected.has(u.id), (user, on) => {
+        if (on) groupAddPickSelected.add(user.id);
+        else groupAddPickSelected.delete(user.id);
+        if (btn) btn.classList.toggle("hidden", !groupAddPickSelected.size);
+      }));
+    });
+  }
+  if (btn) btn.classList.toggle("hidden", !groupAddPickSelected.size);
+}
 function renderGroupCreateChips() {
   const row = msgEl("groupMemberChips");
   row.replaceChildren();
@@ -7641,6 +7755,7 @@ function renderGroupCreateChips() {
     x.addEventListener("click", () => {
       groupCreateMembers = groupCreateMembers.filter(y => y.id !== m.id);
       renderGroupCreateChips();
+      renderGroupPickList();
     });
     chip.append(label, x);
     row.appendChild(chip);
@@ -7680,6 +7795,7 @@ async function searchExactMember(inputId, resultsId, onPick) {
     msgEl("groupMemberResults").replaceChildren();
     profileMsg("groupCreateMsg", "");
     showProfilePage("groupCreate", false);
+    renderGroupPickList();
   });
   const createBack = msgEl("groupCreateBack");
   if (createBack) createBack.addEventListener("click", () => {
@@ -7694,6 +7810,7 @@ async function searchExactMember(inputId, resultsId, onPick) {
         if (!groupCreateMembers.some(m => m.id === u.id)) {
           groupCreateMembers.push(u);
           renderGroupCreateChips();
+          renderGroupPickList();
         }
         memberSearch.value = "";
         msgEl("groupMemberResults").replaceChildren();
@@ -7733,6 +7850,8 @@ async function searchExactMember(inputId, resultsId, onPick) {
   const infoBtn = msgEl("groupInfoBtn");
   if (infoBtn) infoBtn.addEventListener("click", () => {
     renderGroupInfo();
+    groupAddPickSelected = new Set();
+    renderGroupAddPickList();
     profileMsg("groupInfoMsg", "");
     showProfilePage("groupInfo", false);
   });
@@ -7751,11 +7870,35 @@ async function searchExactMember(inputId, resultsId, onPick) {
           addSearch.value = "";
           msgEl("groupAddResults").replaceChildren();
           profileMsg("groupInfoMsg", "✅ " + u.name + " added to the group.", true);
-          loadGroupThread(true);
+          await loadGroupThread(true);
+          renderGroupInfo();
+          renderGroupAddPickList();
         } catch (error) {
           profileMsg("groupInfoMsg", error.message || "Could not add member.");
         }
       }), 300);
+  });
+  const addPickBtn = msgEl("groupAddPickBtn");
+  if (addPickBtn) addPickBtn.addEventListener("click", async () => {
+    if (!groupCurrent || !groupAddPickSelected.size) return;
+    addPickBtn.disabled = true;
+    const ids = [...groupAddPickSelected];
+    let added = 0;
+    for (const id of ids) {
+      try {
+        await authApi("/api/messages/groups/" + groupCurrent.id + "/members", {
+          method: "POST", body: JSON.stringify({ user_id: id }) });
+        added++;
+      } catch (error) { /* keep going, report below */ }
+    }
+    groupAddPickSelected = new Set();
+    profileMsg("groupInfoMsg", added
+      ? "✅ " + added + (added === 1 ? " member" : " members") + " added to the group."
+      : "Could not add the selected members.", Boolean(added));
+    await loadGroupThread(true);
+    renderGroupInfo();
+    renderGroupAddPickList();
+    addPickBtn.disabled = false;
   });
   const leaveBtn = msgEl("groupLeaveBtn");
   if (leaveBtn) leaveBtn.addEventListener("click", async () => {
