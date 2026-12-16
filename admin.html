@@ -421,8 +421,11 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div class="stat"><div class="stat-num" id="statTotal">—</div><div class="stat-label">📚 Total Titles</div></div>
 <div class="stat"><div class="stat-num" id="statRequests">—</div><div class="stat-label">✦ Pending Requests</div></div>
 <div class="stat"><div class="stat-num" id="statReports">—</div><div class="stat-label">🚩 Open Reports</div></div>
+<div class="stat"><div class="stat-num" id="statUsers">—</div><div class="stat-label">👤 Registered Users</div></div>
 </div>
 <p class="hint" id="statNote">Loading catalog…</p>
+<h3>👤 Latest Users</h3>
+<div id="usersList"><p class="hint">Loading users…</p></div>
 <div class="dash-row">
 <div class="dash-col">
 <h3>🕒 Recently Added</h3>
@@ -3347,6 +3350,16 @@ $("backfillStart").addEventListener("click",async()=>{
       var arr=Array.isArray(data)?data:(data&&data.requests)||[];
       setStat("statRequests",arr.filter(function(r){return (r.status||"Pending")==="Pending";}).length);
     }).catch(function(){setStat("statRequests","—");});
+    api("/admin/users",opts).then(function(data){
+      setStat("statUsers",(data&&data.count)||0);
+      var box=$id("usersList");if(!box)return;
+      var users=(data&&data.users)||[];
+      if(!users.length){box.innerHTML='<p class="hint">No registered users yet.</p>';return;}
+      box.innerHTML=users.slice(0,10).map(function(u){
+        var esc=function(x){return String(x||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
+        return '<p class="hint">👤 <b>'+esc(u.name||"KaiFlix User")+'</b> · '+esc(u.email)+(u.google?" · Google":"")+' · Watchlist: '+Number(u.watchlist_count||0)+' · '+esc(String(u.created_at||"").slice(0,10))+'</p>';
+      }).join("");
+    }).catch(function(){setStat("statUsers","—");});
     api("/reports",opts).then(function(data){
       var arr=Array.isArray(data)?data:(data&&data.reports)||[];
       setStat("statReports",arr.filter(function(r){return ["Pending","Reviewing"].indexOf(r.status||"Pending")>-1;}).length);

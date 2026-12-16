@@ -1100,6 +1100,25 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
   .upcoming-noresults .up-clear-btn{transition:none}
 }
 </style>
+<style id="authStyles">
+/* User account: nav entry + liquid glass auth modal (no per-card blur) */
+nav a[data-nav-account] .nav-ico{color:#a5f3fc}
+.auth-avatar{display:none;width:20px;height:20px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent-grad);color:#fff;font-size:11px;font-weight:800}
+nav a[data-nav-account].logged-in .auth-avatar{display:inline-flex}
+nav a[data-nav-account].logged-in .nav-ico{display:none}
+.auth-tabs{display:flex;gap:8px;margin:14px 0}
+.auth-tabs button{flex:1;padding:10px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#dbe9f5;font-weight:700;cursor:pointer}
+.auth-tabs button.active{background:var(--accent-grad);color:#fff;border-color:transparent}
+.auth-google{display:flex;justify-content:center;min-height:44px;margin:6px 0 4px}
+.auth-google-note{text-align:center;color:#9fb4cc;font-size:13px;padding:10px;border:1px dashed rgba(255,255,255,.25);border-radius:12px}
+.auth-or{display:flex;align-items:center;gap:10px;color:#8fa6bf;font-size:12px;margin:12px 0}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.16)}
+.auth-user-card{text-align:center;padding:8px 0 4px}
+.auth-user-card .big-avatar{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent-grad);color:#fff;font-size:28px;font-weight:800}
+.auth-user-card .auth-email{color:#9fb4cc;font-size:14px;word-break:break-all}
+.auth-sync-note{color:#a5f3fc;font-size:13px;text-align:center;margin-top:10px}
+@media (max-width:640px){nav a{padding:7px 0 6px;font-size:9px}nav a .nav-ico{width:17px;height:17px}.auth-avatar{width:17px;height:17px;font-size:10px}}
+</style>
 </head>
 
 <body>
@@ -1122,6 +1141,7 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
     <a href="#catalog" data-nav-cat="Anime"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></svg><span>Anime</span></a>
     <a href="#upcoming" data-nav-upcoming aria-label="Upcoming Releases"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m10.5 13.5 4 2.5-4 2.5Z" fill="currentColor" stroke="none"/></svg><span>Upcoming</span></a>
     <a href="#watchlist" data-nav-watchlist aria-label="My Watchlist"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/></svg><span>Watchlist</span><span class="nav-badge" id="watchlistCount" hidden>0</span></a>
+<a href="#account" data-nav-account aria-label="Log in or sign up"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><span class="auth-avatar" aria-hidden="true">K</span><span class="auth-nav-label">Account</span></a>
   </nav>
 </header>
 
@@ -1280,6 +1300,45 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
 <!-- REPORT A PROBLEM -->
 <button type="button" class="report-fab" id="reportFab" aria-haspopup="dialog">⚑ Report a Problem</button>
 
+<!-- USER ACCOUNT -->
+<div class="report-modal hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authHeading">
+  <div class="report-box">
+    <button type="button" class="report-close" id="authClose" aria-label="Close account">✕</button>
+    <h2 id="authHeading">👤 My Account</h2>
+    <div id="authGuest">
+      <p class="report-hint">Log in to sync your Watchlist and Recently Viewed on every device.</p>
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="authTabLogin" class="active">Log In</button>
+        <button type="button" id="authTabSignup">Sign Up</button>
+      </div>
+      <div class="auth-google" id="authGoogleBtn"></div>
+      <div class="auth-google-note hidden" id="authGoogleNote">Google login is coming soon. Use email below.</div>
+      <div class="auth-or">or with email</div>
+      <form id="authForm" novalidate>
+        <div id="authNameRow" class="hidden">
+          <label for="authName">Name</label>
+          <input id="authName" type="text" maxlength="80" placeholder="Your name" autocomplete="name">
+        </div>
+        <label for="authEmail">Email *</label>
+        <input id="authEmail" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email">
+        <label for="authPassword">Password *</label>
+        <input id="authPassword" type="password" maxlength="128" placeholder="At least 8 characters" autocomplete="current-password">
+        <button type="submit" class="report-submit" id="authSubmit">Log In</button>
+        <div class="report-msg" id="authMsg" role="status"></div>
+      </form>
+    </div>
+    <div id="authUser" class="hidden">
+      <div class="auth-user-card">
+        <div class="big-avatar" id="authBigAvatar">K</div>
+        <h3 id="authUserName" style="margin:0"></h3>
+        <div class="auth-email" id="authUserEmail"></div>
+        <div class="auth-sync-note">✅ Watchlist &amp; Recently Viewed sync is on</div>
+      </div>
+      <button type="button" class="report-submit" id="authLogout">Log Out</button>
+      <div class="report-msg" id="authUserMsg" role="status"></div>
+    </div>
+  </div>
+</div>
 <div class="report-modal hidden" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportHeading">
   <div class="report-box">
     <button type="button" class="report-close" id="reportClose" aria-label="Close report form">✕</button>
@@ -1604,6 +1663,7 @@ function toggleWatchlist(t) {
   const ids = readStoredIds(WATCHLIST_KEY);
   const next = ids.includes(id) ? ids.filter(item => item !== id) : [id, ...ids];
   writeStoredIds(WATCHLIST_KEY, next);
+  if (typeof syncWatchlistToServer === "function") syncWatchlistToServer();
   updateWatchlistButtons();
 
   if (watchlistPage.style.display === "block") renderWatchlistPage();
@@ -1658,6 +1718,7 @@ function removeRecentlyViewed(id) {
   const numericId = Number(id);
   writeStoredIds(RECENTLY_VIEWED_KEY,
     readStoredIds(RECENTLY_VIEWED_KEY).filter(item => item !== numericId));
+  if (typeof syncRecentToServer === "function") syncRecentToServer();
   const scrollY = window.scrollY;
   render();
   window.scrollTo(0, scrollY);
@@ -1665,6 +1726,7 @@ function removeRecentlyViewed(id) {
 
 function clearRecentlyViewed() {
   writeStoredIds(RECENTLY_VIEWED_KEY, []);
+  if (typeof syncRecentToServer === "function") syncRecentToServer();
   const scrollY = window.scrollY;
   render();
   window.scrollTo(0, scrollY);
@@ -1676,6 +1738,7 @@ function recordRecentlyViewed(id) {
   const next = [numericId, ...readStoredIds(RECENTLY_VIEWED_KEY)
     .filter(item => item !== numericId)].slice(0, 20);
   writeStoredIds(RECENTLY_VIEWED_KEY, next);
+  if (typeof syncRecentToServer === "function") syncRecentToServer();
 }
 
 async function api(path) {
@@ -4404,6 +4467,215 @@ if (
     });
   }
 })();
+/* ---------- USER ACCOUNT (email+password, Google, sync) ---------- */
+let currentAccount = null;
+let authMode = "login";
+let googleClientIdCache = undefined;
+
+async function authApi(path, options) {
+  const response = await fetch(new URL(path, API_BASE_URL).href, Object.assign({
+    credentials: "same-origin",
+    headers: { "Accept": "application/json", "Content-Type": "application/json" },
+    cache: "no-store",
+  }, options || {}));
+  let data = {};
+  try { data = await response.json(); } catch (error) { /* keep empty */ }
+  if (!response.ok) {
+    const err = new Error(data.error || ("Request failed (" + response.status + ")"));
+    err.status = response.status; err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+function accountInitial(user) {
+  const source = (user && (user.name || user.email)) || "K";
+  return source.trim().charAt(0).toUpperCase() || "K";
+}
+
+function renderAccountNav() {
+  const link = document.querySelector("[data-nav-account]");
+  if (!link) return;
+  const label = link.querySelector(".auth-nav-label");
+  const avatar = link.querySelector(".auth-avatar");
+  link.classList.toggle("logged-in", Boolean(currentAccount));
+  if (currentAccount) {
+    if (label) label.textContent = (currentAccount.name || "Account").split(" ")[0].slice(0, 10);
+    if (avatar) avatar.textContent = accountInitial(currentAccount);
+    link.setAttribute("aria-label", "My account, logged in as " + currentAccount.email);
+  } else {
+    if (label) label.textContent = "Account";
+    link.setAttribute("aria-label", "Log in or sign up");
+  }
+}
+
+async function pushUserList(path, key) {
+  if (!currentAccount) return;
+  try {
+    await authApi(path, { method: "PUT", body: JSON.stringify({ ids: readStoredIds(key) }) });
+  } catch (error) { /* sync is best-effort; local copy stays */ }
+}
+function syncWatchlistToServer() { return pushUserList("/api/user/watchlist", WATCHLIST_KEY); }
+function syncRecentToServer() { return pushUserList("/api/user/recent", RECENTLY_VIEWED_KEY); }
+
+async function mergeServerLists() {
+  // Merge local + server so nothing saved as guest is lost on login.
+  for (const [path, key, cap] of [
+    ["/api/user/watchlist", WATCHLIST_KEY, 500],
+    ["/api/user/recent", RECENTLY_VIEWED_KEY, 20],
+  ]) {
+    try {
+      const data = await authApi(path);
+      const serverIds = Array.isArray(data.ids) ? data.ids.map(Number) : [];
+      const merged = [...new Set([...readStoredIds(key), ...serverIds])].slice(0, cap);
+      writeStoredIds(key, merged);
+      await authApi(path, { method: "PUT", body: JSON.stringify({ ids: merged }) });
+    } catch (error) { /* keep local list */ }
+  }
+  updateWatchlistButtons();
+  if (watchlistPage.style.display === "block") renderWatchlistPage();
+  if (getComputedStyle(catalog).display !== "none" &&
+      getComputedStyle(detail).display === "none") render();
+}
+
+async function onLoggedIn(user) {
+  currentAccount = user;
+  renderAccountNav();
+  renderAuthModal();
+  await mergeServerLists();
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  document.getElementById("authTabLogin").classList.toggle("active", mode === "login");
+  document.getElementById("authTabSignup").classList.toggle("active", mode === "signup");
+  document.getElementById("authNameRow").classList.toggle("hidden", mode !== "signup");
+  document.getElementById("authSubmit").textContent = mode === "signup" ? "Create Account" : "Log In";
+  document.getElementById("authPassword").autocomplete =
+    mode === "signup" ? "new-password" : "current-password";
+}
+
+function renderAuthModal() {
+  const guest = document.getElementById("authGuest");
+  const userBox = document.getElementById("authUser");
+  guest.classList.toggle("hidden", Boolean(currentAccount));
+  userBox.classList.toggle("hidden", !currentAccount);
+  if (currentAccount) {
+    document.getElementById("authBigAvatar").textContent = accountInitial(currentAccount);
+    document.getElementById("authUserName").textContent = currentAccount.name || "KaiFlix User";
+    document.getElementById("authUserEmail").textContent = currentAccount.email;
+  }
+}
+
+async function initGoogleButton() {
+  const holder = document.getElementById("authGoogleBtn");
+  const note = document.getElementById("authGoogleNote");
+  if (googleClientIdCache === undefined) {
+    try {
+      const config = await authApi("/api/auth/config");
+      googleClientIdCache = config.googleClientId || null;
+    } catch (error) { googleClientIdCache = null; }
+  }
+  if (!googleClientIdCache) {
+    holder.classList.add("hidden");
+    note.classList.remove("hidden");
+    return;
+  }
+  note.classList.add("hidden");
+  holder.classList.remove("hidden");
+  if (holder.dataset.ready === "1") return;
+  const render = () => {
+    if (!window.google || !window.google.accounts) return;
+    window.google.accounts.id.initialize({
+      client_id: googleClientIdCache,
+      callback: async response => {
+        const msg = document.getElementById("authMsg");
+        try {
+          const data = await authApi("/api/auth/google", {
+            method: "POST",
+            body: JSON.stringify({ credential: response.credential }),
+          });
+          msg.textContent = "";
+          await onLoggedIn(data.user);
+        } catch (error) {
+          msg.textContent = error.message;
+        }
+      },
+    });
+    window.google.accounts.id.renderButton(holder,
+      { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 280 });
+    holder.dataset.ready = "1";
+  };
+  if (window.google && window.google.accounts) { render(); return; }
+  const script = document.createElement("script");
+  script.src = "https://accounts.google.com/gsi/client";
+  script.async = true;
+  script.onload = render;
+  document.head.appendChild(script);
+}
+
+function openAuth(event) {
+  if (event) event.preventDefault();
+  renderAuthModal();
+  document.getElementById("authModal").classList.remove("hidden");
+  if (!currentAccount) initGoogleButton();
+}
+function closeAuth() {
+  document.getElementById("authModal").classList.add("hidden");
+}
+
+async function initAccount() {
+  renderAccountNav();
+  try {
+    const data = await authApi("/api/auth/me");
+    if (data.user) {
+      currentAccount = data.user;
+      renderAccountNav();
+      await mergeServerLists();
+    }
+  } catch (error) { /* guest mode */ }
+}
+
+document.querySelector("[data-nav-account]").addEventListener("click", openAuth);
+document.getElementById("authClose").addEventListener("click", closeAuth);
+document.getElementById("authModal").addEventListener("click", event => {
+  if (event.target.id === "authModal") closeAuth();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" &&
+      !document.getElementById("authModal").classList.contains("hidden")) closeAuth();
+});
+document.getElementById("authTabLogin").addEventListener("click", () => setAuthMode("login"));
+document.getElementById("authTabSignup").addEventListener("click", () => setAuthMode("signup"));
+document.getElementById("authForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const msg = document.getElementById("authMsg");
+  const submit = document.getElementById("authSubmit");
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  const name = document.getElementById("authName").value.trim();
+  msg.textContent = "";
+  submit.disabled = true;
+  try {
+    const data = await authApi(
+      authMode === "signup" ? "/api/auth/register" : "/api/auth/login",
+      { method: "POST", body: JSON.stringify({ email, password, name }) });
+    document.getElementById("authPassword").value = "";
+    await onLoggedIn(data.user);
+  } catch (error) {
+    msg.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+document.getElementById("authLogout").addEventListener("click", async () => {
+  try { await authApi("/api/auth/logout", { method: "POST", body: "{}" }); } catch (error) {}
+  currentAccount = null;
+  renderAccountNav();
+  renderAuthModal();
+});
+initAccount();
+
 </script>
 </body>
 </html>

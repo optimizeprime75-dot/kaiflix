@@ -1271,6 +1271,262 @@ async function handleAdminTmdb(request, env, url, path) {
   return privateJson(data);
 }
 
+
+/* ---------- USER ACCOUNTS (email+password and Google) ---------- */
+
+const SESSION_COOKIE = "kaiflix_session";
+const SESSION_DAYS = 30;
+
+function bytesToHex(bytes) {
+  return [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return out;
+}
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return bytesToHex(new Uint8Array(digest));
+}
+async function hashPassword(password, saltHex) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: hexToBytes(saltHex), iterations: 100000, hash: "SHA-256" },
+    key, 256);
+  return bytesToHex(new Uint8Array(bits));
+}
+function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function publicUser(row) {
+  return { id: row.id, email: row.email, name: row.name || "",
+           google: Boolean(row.google_sub), created_at: row.created_at };
+}
+function sessionCookie(token, maxAgeSeconds) {
+  return SESSION_COOKIE + "=" + token + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + maxAgeSeconds;
+}
+async function createSession(env, userId) {
+  const token = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(token);
+  await env.DB.prepare(
+    "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', ?))"
+  ).bind(tokenHash, userId, "+" + SESSION_DAYS + " days").run();
+  return token;
+}
+function readSessionToken(request) {
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(new RegExp("(?:^|;\\s*)" + SESSION_COOKIE + "=([a-f0-9]{64})"));
+  return match ? match[1] : null;
+}
+async function currentUser(request, env) {
+  const token = readSessionToken(request);
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  const row = await env.DB.prepare(
+    `SELECT u.id, u.email, u.name, u.google_sub, u.created_at
+     FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND datetime(s.expires_at) > datetime('now')`
+  ).bind(tokenHash).first();
+  return row || null;
+}
+async function authRateLimited(request, env, kind, limit) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipHash = await sha256Hex("kaiflix-auth:" + ip);
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS c FROM auth_attempts
+     WHERE ip_hash = ? AND kind = ? AND created_at >= datetime('now', '-1 hour')`
+  ).bind(ipHash, kind).first();
+  if (row && row.c >= limit) return true;
+  await env.DB.prepare(
+    "INSERT INTO auth_attempts (ip_hash, kind) VALUES (?, ?)"
+  ).bind(ipHash, kind).run();
+  return false;
+}
+function validEmail(email) {
+  return typeof email === "string" && email.length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+function authJson(data, status, token) {
+  const response = privateJson(data, status || 200);
+  if (token !== undefined) {
+    response.headers.set("Set-Cookie",
+      token ? sessionCookie(token, SESSION_DAYS * 86400) : sessionCookie("", 0));
+  }
+  return response;
+}
+
+async function handleAuth(request, env, path) {
+  if (path === "/api/auth/config") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    return privateJson({ googleClientId: env.GOOGLE_CLIENT_ID || null });
+  }
+  if (path === "/api/auth/me") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    const user = await currentUser(request, env);
+    return privateJson({ user: user ? publicUser(user) : null });
+  }
+  if (path === "/api/auth/logout") {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const token = readSessionToken(request);
+    if (token) {
+      await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?")
+        .bind(await sha256Hex(token)).run();
+    }
+    return authJson({ success: true }, 200, null);
+  }
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  if (path === "/api/auth/google") {
+    if (!env.GOOGLE_CLIENT_ID) {
+      return privateJson({ configured: false, error: "Google login is not configured yet" }, 503);
+    }
+    if (await authRateLimited(request, env, "google", 30)) {
+      return privateJson({ error: "Too many attempts. Try again later." }, 429);
+    }
+    const { body, error } = await readBody(request);
+    if (error) return privateJson({ error }, 400);
+    const credential = typeof body.credential === "string" ? body.credential : "";
+    if (!credential || credential.length > 4096) {
+      return privateJson({ error: "Missing Google credential" }, 400);
+    }
+    // Verify the ID token with Google; audience must be our client ID.
+    let info;
+    try {
+      const verifyUrl = env.GOOGLE_TOKENINFO_URL ||
+        "https://oauth2.googleapis.com/tokeninfo";
+      const res = await fetch(verifyUrl + "?id_token=" + encodeURIComponent(credential));
+      if (!res.ok) return privateJson({ error: "Google sign-in could not be verified" }, 401);
+      info = await res.json();
+    } catch {
+      return privateJson({ error: "Google sign-in could not be verified" }, 502);
+    }
+    if (!info || info.aud !== env.GOOGLE_CLIENT_ID || !info.sub ||
+        !validEmail(String(info.email || "").toLowerCase()) ||
+        String(info.email_verified) !== "true") {
+      return privateJson({ error: "Google sign-in could not be verified" }, 401);
+    }
+    const email = String(info.email).toLowerCase();
+    const name = String(info.name || "").slice(0, 80);
+    let user = await env.DB.prepare(
+      "SELECT id, email, name, google_sub, created_at FROM users WHERE google_sub = ? OR email = ?"
+    ).bind(info.sub, email).first();
+    if (!user) {
+      const inserted = await env.DB.prepare(
+        "INSERT INTO users (email, name, google_sub) VALUES (?, ?, ?)"
+      ).bind(email, name, info.sub).run();
+      user = await env.DB.prepare(
+        "SELECT id, email, name, google_sub, created_at FROM users WHERE id = ?"
+      ).bind(inserted.meta.last_row_id).first();
+    } else if (!user.google_sub) {
+      await env.DB.prepare("UPDATE users SET google_sub = ? WHERE id = ?")
+        .bind(info.sub, user.id).run();
+      user.google_sub = info.sub;
+    }
+    const token = await createSession(env, user.id);
+    return authJson({ user: publicUser(user) }, 200, token);
+  }
+
+  const kind = path === "/api/auth/register" ? "register" : "login";
+  if (await authRateLimited(request, env, kind, kind === "register" ? 10 : 30)) {
+    return privateJson({ error: "Too many attempts. Try again later." }, 429);
+  }
+  const { body, error } = await readBody(request);
+  if (error) return privateJson({ error }, 400);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!validEmail(email)) return privateJson({ error: "Enter a valid email address" }, 400);
+  if (password.length < 8 || password.length > 128) {
+    return privateJson({ error: "Password must be 8 to 128 characters" }, 400);
+  }
+
+  if (kind === "register") {
+    const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
+    const existing = await env.DB.prepare("SELECT id FROM users WHERE email = ?")
+      .bind(email).first();
+    if (existing) {
+      return privateJson({ error: "An account with this email already exists. Please log in." }, 409);
+    }
+    const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+    const passwordHash = await hashPassword(password, salt);
+    const inserted = await env.DB.prepare(
+      "INSERT INTO users (email, name, password_hash, salt) VALUES (?, ?, ?, ?)"
+    ).bind(email, name, passwordHash, salt).run();
+    const user = await env.DB.prepare(
+      "SELECT id, email, name, google_sub, created_at FROM users WHERE id = ?"
+    ).bind(inserted.meta.last_row_id).first();
+    const token = await createSession(env, user.id);
+    return authJson({ user: publicUser(user) }, 201, token);
+  }
+
+  const user = await env.DB.prepare(
+    "SELECT id, email, name, password_hash, salt, google_sub, created_at FROM users WHERE email = ?"
+  ).bind(email).first();
+  if (!user || !user.password_hash || !user.salt) {
+    return privateJson({ error: "Email or password is incorrect" }, 401);
+  }
+  const candidate = await hashPassword(password, user.salt);
+  if (!timingSafeEqual(candidate, user.password_hash)) {
+    return privateJson({ error: "Email or password is incorrect" }, 401);
+  }
+  const token = await createSession(env, user.id);
+  return authJson({ user: publicUser(user) }, 200, token);
+}
+
+async function handleUserList(request, env, path) {
+  const user = await currentUser(request, env);
+  if (!user) return privateJson({ error: "Please log in" }, 401);
+  const isWatchlist = path === "/api/user/watchlist";
+  const table = isWatchlist ? "user_watchlist" : "user_recent";
+  const timeCol = isWatchlist ? "added_at" : "viewed_at";
+  if (request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT title_id FROM " + table + " WHERE user_id = ? ORDER BY " + timeCol + " DESC, title_id DESC LIMIT 500"
+    ).bind(user.id).all();
+    return privateJson({ ids: result.results.map(r => r.title_id) });
+  }
+  if (request.method !== "PUT") return json({ error: "Method not allowed" }, 405);
+  const { body, error } = await readBody(request);
+  if (error) return privateJson({ error }, 400);
+  if (!Array.isArray(body.ids) || body.ids.length > 500) {
+    return privateJson({ error: "ids must be an array of at most 500 title ids" }, 400);
+  }
+  const ids = [...new Set(body.ids.map(Number)
+    .filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, isWatchlist ? 500 : 20);
+  const statements = [
+    env.DB.prepare("DELETE FROM " + table + " WHERE user_id = ?").bind(user.id),
+  ];
+  // Preserve client order: first id gets the newest timestamp.
+  ids.forEach((id, index) => {
+    statements.push(env.DB.prepare(
+      "INSERT INTO " + table + " (user_id, title_id, " + timeCol + ") VALUES (?, ?, datetime('now', ?))"
+    ).bind(user.id, id, "-" + index + " seconds"));
+  });
+  await env.DB.batch(statements);
+  return privateJson({ success: true, ids });
+}
+
+async function handleAdminUsers(env) {
+  const countRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").first();
+  const result = await env.DB.prepare(
+    `SELECT u.id, u.email, u.name, u.google_sub, u.created_at,
+            (SELECT COUNT(*) FROM user_watchlist w WHERE w.user_id = u.id) AS watchlist_count
+     FROM users u ORDER BY u.id DESC LIMIT 200`
+  ).all();
+  return privateJson({
+    count: countRow ? countRow.c : 0,
+    users: result.results.map(r => ({
+      id: r.id, email: r.email, name: r.name || "",
+      google: Boolean(r.google_sub), created_at: r.created_at,
+      watchlist_count: r.watchlist_count,
+    })),
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1353,6 +1609,11 @@ export default {
       // server TMDB key, so the admin password is always required.
       const isAdminTmdbRoute = path.startsWith("/api/admin/tmdb/");
 
+      // Visitor accounts: session-cookie routes, never admin-password routes.
+      const isAuthRoute = path.startsWith("/api/auth/");
+      const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent";
+      const isAdminUsersRoute = path === "/api/admin/users";
+
       // Announcement admin routes are protected for every method, including
       // GET. The only public announcement route is the active list below.
       const isAdminAnnouncementRoute =
@@ -1364,7 +1625,9 @@ export default {
       if (
         !isPublicReportSubmit &&
         !isPublicRequestSubmit &&
-        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute)
+        !isAuthRoute &&
+        !isUserRoute &&
+        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
@@ -1384,6 +1647,15 @@ export default {
           return json({ error: "Method not allowed" }, 405);
         }
         return privateJson({ success: true });
+      }
+
+      /* ---------- USER ACCOUNTS ---------- */
+
+      if (isAuthRoute) return handleAuth(request, env, path);
+      if (isUserRoute) return handleUserList(request, env, path);
+      if (isAdminUsersRoute) {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+        return handleAdminUsers(env);
       }
 
       /* ---------- ADMIN TMDB PROXY (admin only) ---------- */
