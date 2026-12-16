@@ -1426,6 +1426,7 @@ nav a.active{background:rgba(var(--th-rgb,34,211,238),.18);color:#fff}
 .theme-opt .theme-dot{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35)}
 .theme-opt.active{border-color:var(--gold);background:rgba(var(--th-rgb,34,211,238),.16);color:#fff}
 .theme-btn{display:none}
+.theme-btn[hidden]{display:none!important}
 @media(min-width:701px){
   .theme-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);cursor:pointer;margin-left:8px;flex:none}
   .theme-btn .theme-dot{width:18px;height:18px;border-radius:50%;background:var(--th-grad);border:2px solid rgba(255,255,255,.4)}
@@ -1534,7 +1535,10 @@ body.comments-sheet-locked{overflow:hidden}
 @media(max-width:700px){.comments-section{padding:16px 14px}.comment-avatar{width:32px;height:32px;font-size:13px}}
 </style>
 <script id="themeEarlyScript">
-(function(){try{var t=localStorage.getItem("kaiflixTheme");var ok=["cyan","red","purple","green","gold","pink","orange","teal","indigo","rose","lime","silver"];document.documentElement.dataset.theme=ok.indexOf(t)>=0?t:"cyan";}catch(e){document.documentElement.dataset.theme="cyan";}})();
+/* Theme is members-only: guests always get the default cyan. A saved
+   theme is applied early only when this device last had a member session
+   (flag set on login, cleared on logout); auth check confirms after load. */
+(function(){try{var t=localStorage.getItem("kaiflixTheme");var member=localStorage.getItem("kaiflixMember")==="1";var ok=["cyan","red","purple","green","gold","pink","orange","teal","indigo","rose","lime","silver"];document.documentElement.dataset.theme=(member&&ok.indexOf(t)>=0)?t:"cyan";}catch(e){document.documentElement.dataset.theme="cyan";}})();
 </script>
 </head>
 
@@ -1565,7 +1569,7 @@ body.comments-sheet-locked{overflow:hidden}
     <a href="#watchlist" data-nav-watchlist aria-label="My Watchlist"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/></svg><span>Watchlist</span><span class="nav-badge" id="watchlistCount" hidden>0</span></a>
 <a href="#account" data-nav-account aria-label="Log in or sign up"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><span class="auth-avatar" aria-hidden="true">K</span><span class="auth-nav-label">Account</span></a>
   </nav>
-  <button type="button" class="theme-btn" id="themeBtn" aria-label="Colour theme" aria-haspopup="true" aria-expanded="false"><span class="theme-dot" aria-hidden="true"></span></button>
+  <button type="button" class="theme-btn" id="themeBtn" hidden aria-label="Colour theme" aria-haspopup="true" aria-expanded="false"><span class="theme-dot" aria-hidden="true"></span></button>
 </header>
 <div class="theme-pop" id="themePop" hidden role="dialog" aria-label="Colour theme"><div class="theme-section" style="padding:0"><h3>🎨 Theme</h3><p>Pick your colour.</p><div class="theme-grid" id="themeGridDesktop"></div></div></div>
 
@@ -1603,11 +1607,6 @@ body.comments-sheet-locked{overflow:hidden}
     <span>Report a Problem<small>Broken link or wrong info</small></span>
   </button>
 
-  <div class="menu-divider" aria-hidden="true"></div>
-  <div class="theme-section" aria-label="Colour theme">
-    <h3>🎨 Theme</h3><p>Pick your colour. Saved on this device and your account.</p>
-    <div class="theme-grid" id="themeGridMenu"></div>
-  </div>
   <div class="side-menu-foot">KAIFLIX ✦</div>
 </aside>
 
@@ -5654,7 +5653,7 @@ async function onLoggedIn(user) {
   renderAccountNav();
   if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
   renderAuthModal();
-  if (window.__kfSyncTheme) window.__kfSyncTheme();
+  if (window.__kfThemeMemberState) window.__kfThemeMemberState(true);
   await mergeServerLists();
 }
 
@@ -5747,7 +5746,10 @@ async function initAccount() {
       currentAccount = data.user;
       renderAccountNav();
       if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
+      if (window.__kfThemeMemberState) window.__kfThemeMemberState(true);
       await mergeServerLists();
+    } else if (window.__kfThemeMemberState) {
+      window.__kfThemeMemberState(false);
     }
   } catch (error) { /* guest mode */ }
 }
@@ -5841,6 +5843,7 @@ document.getElementById("authLogout").addEventListener("click", async () => {
   renderAccountNav();
   renderAuthModal();
   if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
+  if (window.__kfThemeMemberState) window.__kfThemeMemberState(false);
 });
 
 /* ---------- PROFILE MANAGEMENT ---------- */
@@ -6192,6 +6195,7 @@ profileEl("profileLogout").addEventListener("click", async () => {
   renderAccountNav();
   renderAuthModal();
   if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
+  if (window.__kfThemeMemberState) window.__kfThemeMemberState(false);
 });
 
 profileEl("profileDeleteToggle").addEventListener("click", () => {
@@ -6215,6 +6219,7 @@ profileEl("profileDeleteBtn").addEventListener("click", async () => {
     renderAccountNav();
     renderAuthModal();
     if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
+    if (window.__kfThemeMemberState) window.__kfThemeMemberState(false);
     alert("Your account has been deleted. You can open a new account with the same email any time.");
   } catch (error) {
     profileMsg("profileDeleteMsg", error.message);
@@ -6330,7 +6335,6 @@ initAccount();
       el.appendChild(b);
     });
   }
-  build(document.getElementById("themeGridMenu"));
   build(document.getElementById("themeGridDesktop"));
   build(document.getElementById("themeGridProfile"));
   mark();
@@ -6340,9 +6344,10 @@ initAccount();
     document.addEventListener("click",function(e){if(!pop.hidden&&!pop.contains(e.target)){pop.hidden=true;btn.setAttribute("aria-expanded","false");}});
     document.addEventListener("keydown",function(e){if(e.key==="Escape")pop.hidden=true;});
   }
-  // Account sync merge: server theme wins if set (non-default);
-  // otherwise a local non-default choice is pushed to the account.
-  window.__kfSyncTheme=function(){
+  // Theme is a members-only feature. Guests always see default cyan and
+  // no theme picker anywhere except the profile Theme page + desktop
+  // button, both of which require an account.
+  function syncFromAccount(){
     if(typeof currentAccount==="undefined"||!currentAccount) return;
     authApi("/api/user/theme").then(function(data){
       var server=data&&data.theme;
@@ -6351,7 +6356,20 @@ initAccount();
         authApi("/api/user/theme",{method:"PUT",body:JSON.stringify({theme:current()})}).catch(function(){});
       }
     }).catch(function(){});
+  }
+  window.__kfThemeMemberState=function(loggedIn){
+    if(btn) btn.hidden=!loggedIn;
+    if(pop&&!loggedIn){pop.hidden=true;if(btn)btn.setAttribute("aria-expanded","false");}
+    try{
+      if(loggedIn) localStorage.setItem("kaiflixMember","1");
+      else {localStorage.removeItem("kaiflixMember");localStorage.removeItem(KEY);}
+    }catch(e){}
+    if(loggedIn) syncFromAccount();
+    else {document.documentElement.dataset.theme="cyan";mark();}
   };
+  if(typeof currentAccount!=="undefined"&&currentAccount){
+    window.__kfThemeMemberState(true);
+  }
 })();
 </script>
 </body>
