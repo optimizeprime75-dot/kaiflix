@@ -1099,6 +1099,27 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
   .upcoming-search-clear,.recent-remove-btn,.recent-clear-all,
   .upcoming-noresults .up-clear-btn{transition:none}
 }
+
+/* Collection page hero (preview 2026-12-16) */
+.collection-hero{display:none;position:relative;overflow:hidden;border:1px solid var(--lg-border);border-radius:26px;margin:6px 0 22px;min-height:230px;background:linear-gradient(145deg,#0b2242,#050f1e);box-shadow:var(--lg-rim),0 18px 44px rgba(0,0,0,.4)}
+.collection-hero.show{display:block}
+.collection-hero-bg{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.collection-hero-bg img{width:100%;height:100%;object-fit:cover;opacity:.55}
+.collection-hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(3,11,22,.94) 8%,rgba(3,11,22,.62) 55%,rgba(3,11,22,.25)),linear-gradient(0deg,rgba(3,11,22,.9),transparent 55%)}
+.collection-hero-body{position:relative;padding:34px 30px 28px;max-width:640px}
+.collection-hero-kicker{display:inline-block;padding:5px 12px;border:1px solid rgba(232,189,104,.55);border-radius:999px;background:rgba(232,189,104,.14);color:var(--gold-light);font-size:11px;font-weight:900;letter-spacing:.14em}
+.collection-hero-body h2{margin:14px 0 8px;font-size:clamp(30px,5vw,48px);line-height:1.08;font-weight:950}
+.collection-hero-body p{margin:0;color:#c7d7ea;font-size:14px;line-height:1.65}
+.collection-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.collection-stat{padding:9px 14px;border:1px solid rgba(125,211,252,.4);border-radius:14px;background:rgba(8,32,58,.66);color:#e8f4ff;font-size:13px;font-weight:850}
+.collection-stat b{color:var(--gold-light)}
+.collection-sort{display:none;gap:8px;align-items:center;margin:0 0 16px;flex-wrap:wrap}
+.collection-sort.show{display:flex}
+.collection-sort span{color:var(--muted);font-size:13px;font-weight:800}
+.collection-sort button{padding:8px 16px;border:1px solid var(--lg-border);border-radius:999px;background:var(--lg-fill);color:var(--white);font:inherit;font-size:13px;font-weight:850;cursor:pointer}
+.collection-sort button.active{border-color:rgba(34,211,238,.8);background:linear-gradient(135deg,rgba(34,211,238,.35),rgba(37,99,235,.35));color:#fff}
+.order-badge{position:absolute;right:10px;bottom:10px;z-index:3;min-width:34px;height:34px;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:linear-gradient(135deg,#f5c451,#d97706);color:#1a1205;font-size:15px;font-weight:950;box-shadow:0 6px 16px rgba(0,0,0,.45)}
+@media(max-width:700px){.collection-hero{min-height:205px;border-radius:22px}.collection-hero-body{padding:24px 20px 22px}.collection-hero-bg{grid-template-columns:repeat(3,1fr)}}
 </style>
 <style id="authStyles">
 /* User account: nav entry + liquid glass auth modal (no per-card blur) */
@@ -1449,6 +1470,21 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
         <h2 id="collectionsTitle">Explore Collections</h2>
         <p class="section-subtitle" id="collectionsSubtitle">Browse every KaiFlix collection and the titles inside it.</p>
       </div>
+    </div>
+    <div class="collection-hero" id="collectionHero">
+      <div class="collection-hero-bg" id="collectionHeroBg" aria-hidden="true"></div>
+      <div class="collection-hero-shade" aria-hidden="true"></div>
+      <div class="collection-hero-body">
+        <span class="collection-hero-kicker">✦ COLLECTION</span>
+        <h2 id="collectionHeroName"></h2>
+        <p id="collectionHeroText"></p>
+        <div class="collection-stats" id="collectionStats"></div>
+      </div>
+    </div>
+    <div class="collection-sort" id="collectionSort" role="group" aria-label="Sort collection titles">
+      <span>Sort:</span>
+      <button type="button" id="collectionSortYear" class="active">Marathon Order</button>
+      <button type="button" id="collectionSortRating">Top Rated</button>
     </div>
     <p id="collectionsStatus" role="status">Loading collections...</p>
     <div class="collections-grid" id="collectionsGrid"></div>
@@ -2117,6 +2153,8 @@ function showCollectionsShell(title, subtitle, backLabel) {
   collectionsSection.style.display = "block";
   watchlistPage.style.display = "none";
   upcomingPage.style.display = "none";
+  const heroEl=document.getElementById("collectionHero"); if(heroEl) heroEl.classList.remove("show");
+  const sortEl=document.getElementById("collectionSort"); if(sortEl) sortEl.classList.remove("show");
   collectionsTitle.textContent = title;
   collectionsSubtitle.textContent = subtitle;
   collectionsBackBtn.textContent = backLabel;
@@ -2255,6 +2293,62 @@ async function openCollections() {
   }
 }
 
+
+let collectionSortMode = "year";
+let currentCollectionTitles = [];
+function renderCollectionTitles() {
+  const list = [...currentCollectionTitles];
+  if (collectionSortMode === "rating") {
+    list.sort((a,b)=>(Number(b.imdb_rating)||0)-(Number(a.imdb_rating)||0) || collectionYearValue(a)-collectionYearValue(b));
+  }
+  document.getElementById("collectionSortYear").classList.toggle("active", collectionSortMode==="year");
+  document.getElementById("collectionSortRating").classList.toggle("active", collectionSortMode==="rating");
+  const fragment = document.createDocumentFragment();
+  list.forEach((t, index) => {
+    const card = makeCard(t);
+    if (collectionSortMode === "year") {
+      const badge = document.createElement("span");
+      badge.className = "order-badge";
+      badge.textContent = String(index + 1);
+      badge.title = "Watch order " + (index + 1);
+      const poster = card.querySelector(".poster") || card.firstElementChild;
+      if (poster) { poster.style.position = poster.style.position || "relative"; poster.appendChild(badge); }
+    }
+    fragment.appendChild(card);
+  });
+  collectionTitlesEl.replaceChildren(fragment);
+}
+function showCollectionHero(collection, list) {
+  const heroEl = document.getElementById("collectionHero");
+  const bg = document.getElementById("collectionHeroBg");
+  bg.replaceChildren();
+  const art = list.filter(t => safeUrl(t.backdrop_url) || safeUrl(t.poster_url)).slice(0,4);
+  art.forEach(t => {
+    const img = document.createElement("img");
+    img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+    img.src = safeUrl(t.backdrop_url) || safeUrl(t.poster_url);
+    img.addEventListener("error", () => img.remove(), {once:true});
+    bg.appendChild(img);
+  });
+  document.getElementById("collectionHeroName").textContent = collection.name;
+  const years = list.map(t=>Number(t.year)).filter(y=>y>0);
+  const ratings = list.map(t=>Number(t.imdb_rating)).filter(r=>r>0);
+  const avg = ratings.length ? (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1) : null;
+  document.getElementById("collectionHeroText").textContent =
+    "Watch the whole " + collection.name + " collection in marathon order, from the first title to the latest.";
+  const stats = document.getElementById("collectionStats");
+  stats.replaceChildren();
+  const addStat = (label, value) => {
+    const el=document.createElement("span"); el.className="collection-stat";
+    el.innerHTML=""; const b=document.createElement("b"); b.textContent=value;
+    el.append(b, document.createTextNode(" " + label)); stats.appendChild(el);
+  };
+  addStat(list.length===1?"title":"titles", String(list.length));
+  if (avg) addStat("avg IMDb", "★ " + avg);
+  if (years.length) addStat("", Math.min(...years) + " – " + Math.max(...years));
+  heroEl.classList.add("show");
+  document.getElementById("collectionSort").classList.toggle("show", list.length > 1);
+}
 async function openCollection(idValue) {
   const id = validCollectionId(idValue);
   const token = ++routeToken;
@@ -2300,14 +2394,14 @@ async function openCollection(idValue) {
     collectionsSubtitle.textContent =
       collectionTitles.length +
       (collectionTitles.length === 1 ? " title" : " titles") +
-      " · Sorted by year";
+      " · Marathon order";
     collectionsStatus.textContent = collectionTitles.length
       ? ""
       : "No titles have been added to this collection yet.";
-
-    const fragment = document.createDocumentFragment();
-    collectionTitles.forEach(t => fragment.appendChild(makeCard(t)));
-    collectionTitlesEl.replaceChildren(fragment);
+    collectionSortMode = "year";
+    currentCollectionTitles = collectionTitles;
+    showCollectionHero(collection, collectionTitles);
+    renderCollectionTitles();
   } catch (error) {
     if (token !== routeToken) return;
     console.error("KaiFlix collection error:", error);
@@ -2319,6 +2413,10 @@ async function openCollection(idValue) {
     );
   }
 }
+
+
+document.getElementById("collectionSortYear").addEventListener("click", () => { collectionSortMode="year"; renderCollectionTitles(); });
+document.getElementById("collectionSortRating").addEventListener("click", () => { collectionSortMode="rating"; renderCollectionTitles(); });
 
 /* POSTER CARD (used in rows and in the search/filter grid) */
 function makeCard(t, opts) {
