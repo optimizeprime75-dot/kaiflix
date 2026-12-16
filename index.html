@@ -1171,6 +1171,74 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
   html{scroll-padding-top:76px}
 }
 </style>
+<style id="hamburgerMenuStyles">
+/* Mobile hamburger menu: Account + Watchlist + Upcoming move into a
+   left liquid-glass drawer; header keeps only menu button + logo;
+   bottom nav = 4 entries. Desktop unchanged (7 nav, no hamburger).
+   No new backdrop-blur: translucent glass fills only. */
+.menu-btn,.menu-backdrop,.side-menu{display:none}
+@media(max-width:700px){
+  .header-quick{display:none}
+  nav a[data-nav-account]{display:none}
+  header{justify-content:flex-start;gap:12px}
+  .menu-btn{display:inline-flex;align-items:center;justify-content:center;
+    width:44px;height:44px;flex:0 0 auto;border-radius:14px;cursor:pointer;
+    color:#e6f4ff;background:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(6,16,30,.62);
+    border:1px solid rgba(255,255,255,.22);box-shadow:var(--lg-rim),0 6px 16px rgba(0,0,0,.35);
+    transition:transform .2s,border-color .2s}
+  .menu-btn:active{transform:scale(.94)}
+  .menu-btn:focus-visible{outline:none;border-color:rgba(56,189,248,.7);box-shadow:var(--lg-rim),0 0 0 3px rgba(34,211,238,.25)}
+  .menu-btn svg{width:22px;height:22px}
+  .menu-backdrop{display:block;position:fixed;inset:0;z-index:90;
+    background:rgba(2,8,16,.62);opacity:0;pointer-events:none;transition:opacity .3s}
+  .menu-backdrop.open{opacity:1;pointer-events:auto}
+  .side-menu{display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:95;
+    width:min(300px,84vw);padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(18px + env(safe-area-inset-bottom,0px));
+    background:linear-gradient(165deg,rgba(56,189,248,.16),rgba(255,255,255,.03) 42%),linear-gradient(180deg,rgba(10,26,48,.98),rgba(5,14,26,.98));
+    border-right:1px solid rgba(255,255,255,.14);border-radius:0 24px 24px 0;
+    box-shadow:24px 0 60px rgba(0,0,0,.55);
+    transform:translateX(-106%);transition:transform .34s cubic-bezier(.32,.72,.24,1)}
+  .side-menu.open{transform:translateX(0)}
+  .side-menu-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .side-menu-brand{font-size:24px;font-weight:900;letter-spacing:-.02em;color:#fff}
+  .side-menu-brand span{color:#22d3ee}
+  .side-menu-close{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;
+    border-radius:12px;cursor:pointer;color:#dbe9f5;font-size:17px;line-height:1;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}
+  .side-menu-close:active{transform:scale(.94)}
+  .menu-item{position:relative;display:flex;align-items:center;gap:13px;width:100%;
+    padding:14px 14px;margin-bottom:10px;border-radius:16px;text-decoration:none;text-align:left;
+    color:#e6f4ff;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;
+    background:linear-gradient(150deg,rgba(255,255,255,.1),rgba(255,255,255,.03)),rgba(6,16,30,.5);
+    border:1px solid rgba(255,255,255,.16);box-shadow:var(--lg-rim);
+    transition:transform .18s,border-color .18s,background .18s}
+  .menu-item:active{transform:scale(.98)}
+  .menu-item .nav-ico{width:22px;height:22px;flex:0 0 auto}
+  .menu-item small{display:block;font-size:11.5px;font-weight:600;color:#9fb4cc;margin-top:1px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+  .menu-item[data-menu-account] .nav-ico{color:#a5f3fc}
+  .menu-item[data-menu-watchlist] .nav-ico{color:var(--kf-gold)}
+  .menu-item[data-menu-upcoming] .nav-ico{color:#fda4af}
+  .menu-item .menu-avatar{display:none;width:34px;height:34px;border-radius:50%;flex:0 0 auto;
+    align-items:center;justify-content:center;background:var(--accent-grad);color:#fff;
+    font-size:16px;font-weight:800}
+  .menu-item.logged-in .menu-avatar{display:inline-flex}
+  .menu-item.logged-in .nav-ico{display:none}
+  .menu-item[data-menu-watchlist].active{background:var(--gold-grad);color:#241a04;border-color:rgba(255,255,255,.5)}
+  .menu-item[data-menu-watchlist].active .nav-ico{color:#241a04}
+  .menu-item[data-menu-watchlist].active small{color:rgba(36,26,4,.75)}
+  .menu-item[data-menu-upcoming].active{background:var(--red-grad);color:#fff;border-color:rgba(255,255,255,.45)}
+  .menu-item[data-menu-upcoming].active .nav-ico{color:#fff}
+  .menu-item[data-menu-upcoming].active small{color:rgba(255,255,255,.85)}
+  .menu-item .nav-badge{position:static;margin-left:auto;min-width:22px;height:22px;font-size:11px}
+  .menu-item[data-menu-watchlist].active .nav-badge{background:rgba(36,26,4,.85);color:var(--kf-gold-light)}
+  .side-menu-foot{margin-top:auto;text-align:center;color:#7d93ad;font-size:11px;font-weight:700;letter-spacing:.14em}
+  body.menu-open{overflow:hidden}
+}
+@media(prefers-reduced-motion:reduce){
+  .side-menu,.menu-backdrop,.menu-btn,.menu-item{transition:none}
+}
+</style>
 </head>
 
 <body>
@@ -1185,6 +1253,7 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 </div>
 
 <header>
+  <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu" aria-haspopup="true" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <div class="logo" id="logo">Kai<span>Flix</span> <span class="logo-spark">✦</span></div>
   <div class="header-quick" aria-label="Quick links">
     <a href="#upcoming" data-quick-upcoming aria-label="Upcoming Releases"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m10.5 13.5 4 2.5-4 2.5Z" fill="currentColor" stroke="none"/></svg><span>Upcoming</span></a>
@@ -1200,6 +1269,29 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 <a href="#account" data-nav-account aria-label="Log in or sign up"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><span class="auth-avatar" aria-hidden="true">K</span><span class="auth-nav-label">Account</span></a>
   </nav>
 </header>
+
+<div class="menu-backdrop" id="menuBackdrop" aria-hidden="true"></div>
+<aside class="side-menu" id="sideMenu" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true">
+  <div class="side-menu-head">
+    <div class="side-menu-brand">Kai<span>Flix</span> <span class="logo-spark">✦</span></div>
+    <button type="button" class="side-menu-close" id="menuClose" aria-label="Close menu">✕</button>
+  </div>
+  <button type="button" class="menu-item" data-menu-account aria-label="Log in or sign up">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+    <span class="menu-avatar" id="menuAvatar" aria-hidden="true">K</span>
+    <span><span id="menuAccountName">Log In</span><small id="menuAccountSub">Sync Watchlist everywhere</small></span>
+  </button>
+  <a href="#watchlist" class="menu-item" data-menu-watchlist aria-label="My Watchlist">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/></svg>
+    <span>Watchlist<small>Titles you saved to watch later</small></span>
+    <span class="nav-badge" id="watchlistCountMenu" hidden>0</span>
+  </a>
+  <a href="#upcoming" class="menu-item" data-menu-upcoming aria-label="Upcoming Releases">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m10.5 13.5 4 2.5-4 2.5Z" fill="currentColor" stroke="none"/></svg>
+    <span>Upcoming<small>Releases coming soon</small></span>
+  </a>
+  <div class="side-menu-foot">KAIFLIX ✦</div>
+</aside>
 
 <section class="hero" id="hero">
   <div class="search-wrap">
@@ -1649,6 +1741,11 @@ function updateWatchlistNav() {
   if (badgeQuick) {
     badgeQuick.textContent = String(count);
     badgeQuick.hidden = count === 0;
+  }
+  const badgeMenu = document.getElementById("watchlistCountMenu");
+  if (badgeMenu) {
+    badgeMenu.textContent = String(count);
+    badgeMenu.hidden = count === 0;
   }
 }
 
@@ -4740,6 +4837,69 @@ document.getElementById("authLogout").addEventListener("click", async () => {
 });
 initAccount();
 
+
+/* Mobile hamburger drawer (Account / Watchlist / Upcoming) */
+(function () {
+  const btn = document.getElementById("menuBtn");
+  const menu = document.getElementById("sideMenu");
+  const backdrop = document.getElementById("menuBackdrop");
+  if (!btn || !menu || !backdrop) return;
+  function refreshMenu() {
+    const item = menu.querySelector("[data-menu-account]");
+    const name = document.getElementById("menuAccountName");
+    const sub = document.getElementById("menuAccountSub");
+    const avatar = document.getElementById("menuAvatar");
+    const user = (typeof currentAccount !== "undefined") ? currentAccount : null;
+    item.classList.toggle("logged-in", Boolean(user));
+    if (user) {
+      name.textContent = user.name || "My Account";
+      sub.textContent = user.email || "";
+      avatar.textContent = accountInitial(user);
+      item.setAttribute("aria-label", "My account, logged in as " + user.email);
+    } else {
+      name.textContent = "Log In";
+      sub.textContent = "Sync Watchlist everywhere";
+      item.setAttribute("aria-label", "Log in or sign up");
+    }
+    updateWatchlistNav();
+    menu.querySelector("[data-menu-watchlist]").classList.toggle("active", location.hash === "#watchlist");
+    menu.querySelector("[data-menu-upcoming]").classList.toggle("active", location.hash === "#upcoming");
+  }
+  function openMenu() {
+    refreshMenu();
+    menu.classList.add("open");
+    backdrop.classList.add("open");
+    menu.setAttribute("aria-hidden", "false");
+    btn.setAttribute("aria-expanded", "true");
+    document.body.classList.add("menu-open");
+    document.getElementById("menuClose").focus();
+  }
+  function closeMenu() {
+    menu.classList.remove("open");
+    backdrop.classList.remove("open");
+    menu.setAttribute("aria-hidden", "true");
+    btn.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("menu-open");
+  }
+  btn.addEventListener("click", openMenu);
+  document.getElementById("menuClose").addEventListener("click", closeMenu);
+  backdrop.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menu.classList.contains("open")) closeMenu();
+  });
+  menu.querySelector("[data-menu-account]").addEventListener("click", event => {
+    closeMenu();
+    openAuth(event);
+  });
+  menu.querySelector("[data-menu-watchlist]").addEventListener("click", event => {
+    closeMenu();
+    openWatchlist(event);
+  });
+  menu.querySelector("[data-menu-upcoming]").addEventListener("click", event => {
+    closeMenu();
+    openUpcoming(event);
+  });
+})();
 </script>
 </body>
 </html>
