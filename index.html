@@ -1208,10 +1208,50 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
   background:rgba(244,63,94,.07)}
 .profile-danger h4{margin:0 0 4px;color:#fda4af;font-size:16px}
 .profile-danger p{margin:0 0 10px;color:#cbd5e1;font-size:13px;line-height:1.55}
+
+/* Profile sub-pages: home menu + sliding pages, no new blur */
+.profile-page{display:none}
+.profile-page.active{display:block;animation:profileSlideIn .28s cubic-bezier(.22,1,.36,1) both}
+.profile-page.active.back{animation-name:profileSlideBack}
+@keyframes profileSlideIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes profileSlideBack{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.profile-menu{display:grid;gap:8px;margin-top:4px}
+.profile-menu-item{display:flex;align-items:center;gap:13px;width:100%;text-align:left;
+  cursor:pointer;font:inherit;color:#fff;padding:14px 15px;border-radius:17px;
+  border:1px solid rgba(255,255,255,.15);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.10),rgba(255,255,255,.035));
+  transition:border-color .2s,transform .15s}
+.profile-menu-item:hover{border-color:rgba(var(--th-rgb,34,211,238),.65)}
+.profile-menu-item:active{transform:scale(.985)}
+.profile-menu-item .pm-ico{width:40px;height:40px;flex:0 0 auto;border-radius:13px;
+  display:flex;align-items:center;justify-content:center;font-size:19px;
+  background:rgba(var(--th-rgb,34,211,238),.16);
+  border:1px solid rgba(var(--th-rgb,34,211,238),.35)}
+.profile-menu-item .pm-text{flex:1;min-width:0}
+.profile-menu-item .pm-title{display:block;font-weight:900;font-size:15px}
+.profile-menu-item .pm-sub{display:block;color:#9fb4cc;font-size:12px;font-weight:700;margin-top:2px}
+.profile-menu-item .pm-badge{min-width:26px;padding:3px 8px;border-radius:999px;text-align:center;
+  font-size:12px;font-weight:900;color:#fff;background:var(--accent-grad)}
+.profile-menu-item .pm-arrow{color:#8fa6bf;font-size:20px;font-weight:900}
+.profile-menu-item.danger{border-color:rgba(244,63,94,.45);background:rgba(244,63,94,.07)}
+.profile-menu-item.danger .pm-ico{background:rgba(244,63,94,.15);border-color:rgba(244,63,94,.4)}
+.profile-menu-item.danger .pm-title{color:#fda4af}
+.profile-subhead{display:flex;align-items:center;gap:11px;margin:2px 0 6px}
+.profile-back{width:40px;height:40px;flex:0 0 auto;border-radius:13px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);
+  color:#fff;font-size:19px;font-weight:900;font:inherit}
+.profile-back:hover{border-color:rgba(var(--th-rgb,34,211,238),.65)}
+.profile-subhead h3{margin:0;font-size:20px}
+.profile-page .profile-section{border-top:0;padding-top:2px;margin-top:8px}
+.profile-page .profile-list{max-height:none}
+.profile-logout-wrap{margin-top:16px}
+@media(prefers-reduced-motion:reduce){.profile-page.active{animation:none}}
 .comment-item.kf-highlight{outline:2px solid rgba(var(--th-rgb,34,211,238),.9);
   outline-offset:3px;border-radius:14px}
 @media(max-width:640px){
-  .profile-stats{grid-template-columns:repeat(2,1fr)}
+  .profile-stats{grid-template-columns:repeat(4,1fr);gap:6px}
+  .profile-stat{padding:9px 2px}.profile-stat b{font-size:16px}
+  .profile-stat span{font-size:8.5px}
   .profile-head{gap:12px}.profile-avatar{width:60px;height:60px;font-size:27px}
   .profile-head h3{font-size:21px}
   .profile-row{flex-direction:column}
@@ -1789,79 +1829,105 @@ body.comments-sheet-locked{overflow:hidden}
   <div class="report-box profile-box">
     <button type="button" class="report-close" id="profileClose" aria-label="Close profile">✕</button>
     <h2 id="profileHeading">👤 My Profile</h2>
-    <div class="profile-head">
-      <div class="profile-avatar" id="profileAvatar">K</div>
-      <div>
-        <h3 id="profileName">KaiFlix User</h3>
-        <div class="profile-email" id="profileEmail"></div>
-        <div class="profile-meta">
-          <span class="profile-chip" id="profileProvider">Email account</span>
-          <span class="profile-chip" id="profileJoined">Joined</span>
+
+    <div class="profile-page active" id="profilePageHome">
+      <div class="profile-head">
+        <div class="profile-avatar" id="profileAvatar">K</div>
+        <div>
+          <h3 id="profileName">KaiFlix User</h3>
+          <div class="profile-email" id="profileEmail"></div>
+          <div class="profile-meta">
+            <span class="profile-chip" id="profileProvider">Email account</span>
+            <span class="profile-chip" id="profileJoined">Joined</span>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="profile-stats" aria-label="Your activity">
-      <div class="profile-stat"><b id="profileStatWatchlist">0</b><span>Watchlist</span></div>
-      <div class="profile-stat"><b id="profileStatRecent">0</b><span>Recently Viewed</span></div>
-      <div class="profile-stat"><b id="profileStatComments">0</b><span>My Comments</span></div>
-      <div class="profile-stat"><b id="profileStatReplies">0</b><span>Replies to me</span></div>
-    </div>
-
-    <div class="profile-section">
-      <h4>💬 My Activity</h4>
-      <p>Tap any item to open that title and its comments.</p>
-      <div class="profile-tabs" role="tablist" aria-label="Profile activity">
-        <button type="button" id="profileTabComments" class="active">My Comments</button>
-        <button type="button" id="profileTabReplies">↩ Replies to me</button>
+      <div class="profile-stats" aria-label="Your activity">
+        <div class="profile-stat"><b id="profileStatWatchlist">0</b><span>Watchlist</span></div>
+        <div class="profile-stat"><b id="profileStatRecent">0</b><span>Recently Viewed</span></div>
+        <div class="profile-stat"><b id="profileStatComments">0</b><span>My Comments</span></div>
+        <div class="profile-stat"><b id="profileStatReplies">0</b><span>Replies to me</span></div>
       </div>
-      <div class="profile-list" id="profileList"></div>
-    </div>
-
-    <div class="profile-section theme-section" aria-label="Colour theme">
-      <h4>🎨 Theme</h4>
-      <p>Pick your colour. Saved on this device and your account.</p>
-      <div class="theme-grid" id="themeGridProfile"></div>
-    </div>
-
-    <div class="profile-section">
-      <h4>✏️ Change Name</h4>
-      <p>Your display name on comments. Every name can belong to only one account.</p>
-      <div class="profile-row">
-        <input id="profileNameInput" type="text" maxlength="80" placeholder="Your name" autocomplete="name" aria-label="New display name">
-        <button type="button" class="profile-btn" id="profileRenameBtn">Save Name</button>
+      <div class="profile-menu">
+        <button type="button" class="profile-menu-item " id="profileTabComments" data-profile-page="comments"><span class="pm-ico">💬</span><span class="pm-text"><span class="pm-title">My Comments</span><span class="pm-sub">Comments you wrote</span></span><span class="pm-badge" id="profileMenuCommentsBadge">0</span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item " id="profileTabReplies" data-profile-page="replies"><span class="pm-ico">↩️</span><span class="pm-text"><span class="pm-title">Replies to me</span><span class="pm-sub">Who replied to your comments</span></span><span class="pm-badge" id="profileMenuRepliesBadge">0</span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item " data-profile-page="theme"><span class="pm-ico">🎨</span><span class="pm-text"><span class="pm-title">Theme</span><span class="pm-sub">Pick your colour</span></span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item " data-profile-page="name"><span class="pm-ico">✏️</span><span class="pm-text"><span class="pm-title">Change Name</span><span class="pm-sub">Your display name on comments</span></span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item" data-profile-page="password"><span class="pm-ico">🔑</span><span class="pm-text"><span class="pm-title" id="profileMenuPasswordLabel">Change Password</span><span class="pm-sub">Keep your account safe</span></span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item danger" data-profile-page="delete"><span class="pm-ico">⚠️</span><span class="pm-text"><span class="pm-title">Delete Account</span><span class="pm-sub">Permanently delete your account</span></span><span class="pm-arrow">›</span></button>
       </div>
-      <div class="auth-name-status" id="profileNameStatus" role="status"></div>
-      <div class="auth-name-suggestions hidden" id="profileNameSuggestions"></div>
-      <div class="profile-msg" id="profileRenameMsg" role="status"></div>
-    </div>
-
-    <div class="profile-section">
-      <h4 id="profilePasswordHeading">🔑 Change Password</h4>
-      <p id="profilePasswordNote"></p>
-      <div id="profileCurrentPasswordRow">
-        <label for="profileCurrentPassword">Current Password</label>
-        <input id="profileCurrentPassword" type="password" maxlength="128" autocomplete="current-password">
+      <div class="profile-logout-wrap">
+        <button type="button" class="report-submit" id="profileLogout">Log Out</button>
       </div>
-      <label for="profileNewPassword">New Password</label>
-      <input id="profileNewPassword" type="password" maxlength="128" placeholder="At least 8 characters" autocomplete="new-password">
-      <button type="button" class="report-submit" id="profilePasswordBtn">Change Password</button>
-      <div class="profile-msg" id="profilePasswordMsg" role="status"></div>
     </div>
 
-    <div class="profile-section">
-      <button type="button" class="report-submit" id="profileLogout">Log Out</button>
+    <div class="profile-page" id="profilePageComments">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>💬 My Comments</h3></div>
+      <div class="profile-section">
+        <p>Tap any item to open that title and its comments.</p>
+        <div class="profile-list" id="profileList"></div>
+      </div>
     </div>
 
-    <div class="profile-section">
-      <div class="profile-danger">
-        <h4>⚠️ Delete Account</h4>
-        <p>This permanently deletes your account, comments, Watchlist and Recently Viewed. It cannot be undone.</p>
-        <button type="button" class="profile-btn danger" id="profileDeleteToggle">Delete My Account</button>
-        <div id="profileDeleteBox" class="hidden">
-          <label for="profileDeleteInput" id="profileDeleteLabel">Enter your password to confirm</label>
-          <input id="profileDeleteInput" type="password" maxlength="128" autocomplete="current-password">
-          <button type="button" class="report-submit" id="profileDeleteBtn" style="background:linear-gradient(135deg,#e11d48,#881337)">Permanently Delete</button>
-          <div class="profile-msg" id="profileDeleteMsg" role="status"></div>
+    <div class="profile-page" id="profilePageReplies">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>↩️ Replies to me</h3></div>
+      <div class="profile-section">
+        <p>Tap any reply to open that title and its comments.</p>
+        <div class="profile-list" id="profileListReplies"></div>
+      </div>
+    </div>
+
+    <div class="profile-page" id="profilePageTheme">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>🎨 Theme</h3></div>
+      <div class="profile-section theme-section" aria-label="Colour theme">
+        <p>Pick your colour. Saved on this device and your account.</p>
+        <div class="theme-grid" id="themeGridProfile"></div>
+      </div>
+    </div>
+
+    <div class="profile-page" id="profilePageName">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>✏️ Change Name</h3></div>
+      <div class="profile-section">
+        <p>Your display name on comments. Every name can belong to only one account.</p>
+        <div class="profile-row">
+          <input id="profileNameInput" type="text" maxlength="80" placeholder="Your name" autocomplete="name" aria-label="New display name">
+          <button type="button" class="profile-btn" id="profileRenameBtn">Save Name</button>
+        </div>
+        <div class="auth-name-status" id="profileNameStatus" role="status"></div>
+        <div class="auth-name-suggestions hidden" id="profileNameSuggestions"></div>
+        <div class="profile-msg" id="profileRenameMsg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="profile-page" id="profilePagePassword">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>🔑 Password</h3></div>
+      <div class="profile-section">
+        <h4 id="profilePasswordHeading">🔑 Change Password</h4>
+        <p id="profilePasswordNote"></p>
+        <div id="profileCurrentPasswordRow">
+          <label for="profileCurrentPassword">Current Password</label>
+          <input id="profileCurrentPassword" type="password" maxlength="128" autocomplete="current-password">
+        </div>
+        <label for="profileNewPassword">New Password</label>
+        <input id="profileNewPassword" type="password" maxlength="128" placeholder="At least 8 characters" autocomplete="new-password">
+        <button type="button" class="report-submit" id="profilePasswordBtn">Change Password</button>
+        <div class="profile-msg" id="profilePasswordMsg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="profile-page" id="profilePageDelete">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>⚠️ Delete Account</h3></div>
+      <div class="profile-section">
+        <div class="profile-danger">
+          <h4>⚠️ Delete Account</h4>
+          <p>This permanently deletes your account, comments, Watchlist and Recently Viewed. It cannot be undone.</p>
+          <button type="button" class="profile-btn danger" id="profileDeleteToggle">Delete My Account</button>
+          <div id="profileDeleteBox" class="hidden">
+            <label for="profileDeleteInput" id="profileDeleteLabel">Enter your password to confirm</label>
+            <input id="profileDeleteInput" type="password" maxlength="128" autocomplete="current-password">
+            <button type="button" class="report-submit" id="profileDeleteBtn" style="background:linear-gradient(135deg,#e11d48,#881337)">Permanently Delete</button>
+            <div class="profile-msg" id="profileDeleteMsg" role="status"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -5811,6 +5877,8 @@ function renderProfileHead() {
     counts.recent !== undefined ? counts.recent : readStoredIds(RECENTLY_VIEWED_KEY).length;
   profileEl("profileStatComments").textContent = counts.comments || 0;
   profileEl("profileStatReplies").textContent = counts.replies || 0;
+  profileEl("profileMenuCommentsBadge").textContent = counts.comments || 0;
+  profileEl("profileMenuRepliesBadge").textContent = counts.replies || 0;
   const nameInput = profileEl("profileNameInput");
   if (document.activeElement !== nameInput) nameInput.value = user.name || "";
   const hasPassword = !profileData || profileData.has_password !== false;
@@ -5822,6 +5890,8 @@ function renderProfileHead() {
   profileEl("profileCurrentPasswordRow").classList.toggle("hidden", !hasPassword);
   profileEl("profilePasswordBtn").textContent =
     hasPassword ? "Change Password" : "Set Password";
+  profileEl("profileMenuPasswordLabel").textContent =
+    hasPassword ? "Change Password" : "Set a Password";
   profileEl("profileDeleteLabel").textContent = hasPassword
     ? "Enter your password to confirm"
     : "Type DELETE to confirm";
@@ -5876,26 +5946,30 @@ function profileItemButton(item, kind) {
   return btn;
 }
 function renderProfileList() {
-  const list = profileEl("profileList");
-  list.replaceChildren();
-  const items = profileLists[profileTab];
-  if (items === null) {
-    const empty = document.createElement("div");
-    empty.className = "profile-empty";
-    empty.textContent = "Loading...";
-    list.appendChild(empty);
-    return;
-  }
-  if (!items.length) {
-    const empty = document.createElement("div");
-    empty.className = "profile-empty";
-    empty.textContent = profileTab === "replies"
-      ? "No replies yet. When someone replies to your comment, it will show here. ↩"
-      : "No comments yet. Open any title and tap 💬 Comments to join the discussion.";
-    list.appendChild(empty);
-    return;
-  }
-  items.forEach(item => list.appendChild(profileItemButton(item, profileTab)));
+  [["profileList", "comments"], ["profileListReplies", "replies"]]
+  .forEach(([listId, kind]) => {
+    const list = profileEl(listId);
+    if (!list) return;
+    list.replaceChildren();
+    const items = profileLists[kind];
+    if (items === null) {
+      const empty = document.createElement("div");
+      empty.className = "profile-empty";
+      empty.textContent = "Loading...";
+      list.appendChild(empty);
+      return;
+    }
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "profile-empty";
+      empty.textContent = kind === "replies"
+        ? "No replies yet. When someone replies to your comment, it will show here. ↩"
+        : "No comments yet. Open any title and tap 💬 Comments to join the discussion.";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach(item => list.appendChild(profileItemButton(item, kind)));
+  });
 }
 async function loadProfile() {
   profileLists = { comments: null, replies: null };
@@ -5924,8 +5998,7 @@ function openProfile(event) {
   if (!currentAccount) { openAuth(); return; }
   closeAuth();
   profileTab = "comments";
-  profileEl("profileTabComments").classList.add("active");
-  profileEl("profileTabReplies").classList.remove("active");
+  showProfilePage("home", false);
   profileEl("profileDeleteBox").classList.add("hidden");
   profileEl("profileDeleteInput").value = "";
   profileMsg("profileRenameMsg", "");
@@ -5963,25 +6036,52 @@ async function openTitleAndComments(titleId, commentId) {
   }
 }
 
+
+/* Profile sub-pages: home menu -> sliding page, back returns home. */
+let profilePage = "home";
+const PROFILE_PAGE_TITLES = {
+  home: "👤 My Profile", comments: "💬 My Comments",
+  replies: "↩️ Replies to me", theme: "🎨 Theme",
+  name: "✏️ Change Name", password: "🔑 Password",
+  delete: "⚠️ Delete Account",
+};
+function showProfilePage(page, back) {
+  profilePage = page;
+  document.querySelectorAll(".profile-page").forEach(el => {
+    const on = el.id === "profilePage" +
+      page.charAt(0).toUpperCase() + page.slice(1);
+    el.classList.toggle("active", on);
+    el.classList.toggle("back", on && Boolean(back));
+  });
+  profileEl("profileHeading").textContent =
+    PROFILE_PAGE_TITLES[page] || PROFILE_PAGE_TITLES.home;
+  profileEl("profileHeading").classList.toggle("hidden", page !== "home");
+  const box = document.querySelector(".profile-box");
+  if (box) box.scrollTop = 0;
+  if (page === "delete") {
+    profileEl("profileDeleteBox").classList.remove("hidden");
+  }
+}
+document.querySelectorAll("[data-profile-page]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const page = btn.getAttribute("data-profile-page");
+    if (page === "comments" || page === "replies") profileTab = page;
+    showProfilePage(page, false);
+  });
+});
+document.querySelectorAll("[data-profile-back]").forEach(btn => {
+  btn.addEventListener("click", () => showProfilePage("home", true));
+});
+
 profileEl("profileClose").addEventListener("click", closeProfile);
 profileEl("profileModal").addEventListener("click", event => {
   if (event.target.id === "profileModal") closeProfile();
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" &&
-      !profileEl("profileModal").classList.contains("hidden")) closeProfile();
-});
-profileEl("profileTabComments").addEventListener("click", () => {
-  profileTab = "comments";
-  profileEl("profileTabComments").classList.add("active");
-  profileEl("profileTabReplies").classList.remove("active");
-  renderProfileList();
-});
-profileEl("profileTabReplies").addEventListener("click", () => {
-  profileTab = "replies";
-  profileEl("profileTabReplies").classList.add("active");
-  profileEl("profileTabComments").classList.remove("active");
-  renderProfileList();
+  if (event.key !== "Escape" ||
+      profileEl("profileModal").classList.contains("hidden")) return;
+  if (profilePage !== "home") showProfilePage("home", true);
+  else closeProfile();
 });
 const profileOpenBtn = document.getElementById("authOpenProfile");
 if (profileOpenBtn) profileOpenBtn.addEventListener("click", openProfile);
