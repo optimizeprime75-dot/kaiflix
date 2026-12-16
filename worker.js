@@ -1367,6 +1367,20 @@ function isReservedName(name) {
       ({ "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s" }[c]));
   return RESERVED_NAMES.has(folded);
 }
+// Deleted-account email block: when the admin deletes an account, only a
+// SHA-256 hash of the normalised email is kept (blocked_emails, migration
+// 0009), so that email cannot open a new account again. Existing accounts
+// are never checked, so their login is unaffected.
+async function blockedEmailHash(email) {
+  return sha256Hex("kaiflix-blocked-email:" + String(email || "").trim().toLowerCase());
+}
+async function isEmailBlocked(env, email) {
+  const row = await env.DB.prepare(
+    "SELECT email_hash FROM blocked_emails WHERE email_hash = ?"
+  ).bind(await blockedEmailHash(email)).first();
+  return Boolean(row);
+}
+const BLOCKED_EMAIL_ERROR = "This email cannot be used to create an account";
 function authJson(data, status, token) {
   const response = privateJson(data, status || 200);
   if (token !== undefined) {
@@ -1445,6 +1459,9 @@ async function handleAuth(request, env, path) {
     if (!user) {
       // New Google signup only; existing accounts (matched by google_sub or
       // email above) log in unaffected, including the owner's ADMIN account.
+      if (await isEmailBlocked(env, email)) {
+        return privateJson({ error: BLOCKED_EMAIL_ERROR }, 403);
+      }
       if (isReservedName(name)) {
         return privateJson({ error: "This name is reserved" }, 400);
       }
@@ -1485,6 +1502,9 @@ async function handleAuth(request, env, path) {
       .bind(email).first();
     if (existing) {
       return privateJson({ error: "An account with this email already exists. Please log in." }, 409);
+    }
+    if (await isEmailBlocked(env, email)) {
+      return privateJson({ error: BLOCKED_EMAIL_ERROR }, 403);
     }
     const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
     const passwordHash = await hashPassword(password, salt);
@@ -1568,6 +1588,9 @@ async function handleUserList(request, env, path) {
 
 async function handleAdminUsers(env) {
   const countRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").first();
+  const blocked = await env.DB.prepare(
+    "SELECT email_hash, blocked_at, reason FROM blocked_emails ORDER BY blocked_at DESC, email_hash LIMIT 1000"
+  ).all();
   const result = await env.DB.prepare(
     `SELECT u.id, u.email, u.name, u.google_sub, u.created_at, u.banned, u.banned_at,
             (SELECT COUNT(*) FROM user_watchlist w WHERE w.user_id = u.id) AS watchlist_count,
@@ -1576,6 +1599,10 @@ async function handleAdminUsers(env) {
   ).all();
   return privateJson({
     count: countRow ? countRow.c : 0,
+    blocked_count: blocked.results.length,
+    blocked_emails: blocked.results.map(r => ({
+      email_hash: r.email_hash, blocked_at: r.blocked_at, reason: r.reason || null,
+    })),
     users: result.results.map(r => ({
       id: r.id, email: r.email, name: r.name || "",
       google: Boolean(r.google_sub), provider: r.google_sub ? "Google" : "Email",
@@ -1589,7 +1616,7 @@ async function handleAdminUserAction(request, env, path) {
   const banMatch = path.match(/^\/api\/admin\/users\/(\d+)\/ban$/);
   const idMatch = path.match(/^\/api\/admin\/users\/(\d+)$/);
   const id = Number((banMatch || idMatch)[1]);
-  const existing = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(id).first();
+  const existing = await env.DB.prepare("SELECT id, email FROM users WHERE id = ?").bind(id).first();
   if (!existing) return privateJson({ error: "User not found" }, 404);
   if (banMatch) {
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -1607,7 +1634,12 @@ async function handleAdminUserAction(request, env, path) {
     return privateJson({ success: true, id, banned });
   }
   if (request.method !== "DELETE") return json({ error: "Method not allowed" }, 405);
+  // Block this email from re-registering before the account row is removed.
+  const emailHash = await blockedEmailHash(existing.email);
   await env.DB.batch([
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO blocked_emails (email_hash, reason) VALUES (?, 'account deleted by admin')"
+    ).bind(emailHash),
     env.DB.prepare("UPDATE reports SET user_id = NULL WHERE user_id = ?").bind(id),
     env.DB.prepare("UPDATE requests SET user_id = NULL WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
@@ -1621,7 +1653,20 @@ async function handleAdminUserAction(request, env, path) {
     env.DB.prepare("DELETE FROM comments WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
   ]);
-  return privateJson({ success: true, id, deleted: true });
+  return privateJson({ success: true, id, deleted: true, email_blocked: true });
+}
+
+async function handleAdminBlockedEmail(request, env, path) {
+  const match = path.match(/^\/api\/admin\/blocked-emails\/([a-f0-9]{64})$/);
+  if (!match) return privateJson({ error: "Blocked email not found" }, 404);
+  if (request.method !== "DELETE") return json({ error: "Method not allowed" }, 405);
+  const result = await env.DB.prepare(
+    "DELETE FROM blocked_emails WHERE email_hash = ?"
+  ).bind(match[1]).run();
+  if (!result.meta || !result.meta.changes) {
+    return privateJson({ error: "Blocked email not found" }, 404);
+  }
+  return privateJson({ success: true, unblocked: true });
 }
 
 /* ---------- COMMENTS (account users only write; guests read) ---------- */
@@ -1962,6 +2007,8 @@ export default {
       const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent" || path === "/api/user/theme";
       const isAdminUsersRoute = path === "/api/admin/users" ||
         /^\/api\/admin\/users\/\d+(?:\/ban)?$/.test(path);
+      const isAdminBlockedRoute =
+        /^\/api\/admin\/blocked-emails\/[a-f0-9]{64}$/.test(path);
       // Comments: reading is public, writing needs a logged-in account
       // (checked inside the handler), never the admin password.
       const titleCommentsMatch = path.match(/^\/api\/titles\/(\d+)\/comments$/);
@@ -1985,7 +2032,7 @@ export default {
         !isAuthRoute &&
         !isUserRoute &&
         !isCommentRoute &&
-        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute || isAdminCommentsRoute)
+        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute || isAdminBlockedRoute || isAdminCommentsRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
@@ -2019,6 +2066,7 @@ export default {
         }
         return handleAdminUserAction(request, env, path);
       }
+      if (isAdminBlockedRoute) return handleAdminBlockedEmail(request, env, path);
       if (titleCommentsMatch) {
         return handleTitleComments(request, env, Number(titleCommentsMatch[1]));
       }

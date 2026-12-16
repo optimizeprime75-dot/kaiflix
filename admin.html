@@ -781,12 +781,14 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 
 <section class="panel" id="usersPanel" data-view="users">
 <h2>👤 Registered Users</h2>
-<p class="hint">Every KaiFlix account. Ban risky accounts (they cannot log in), or delete an account completely.</p>
+<p class="hint">Every KaiFlix account. Ban risky accounts (they cannot log in), or delete an account completely. A deleted account's email is blocked, so it cannot open a new account.</p>
 <label for="userSearch">Search users</label>
 <input id="userSearch" type="search" placeholder="Name or email..." autocomplete="off">
 <button id="loadUsers" class="secondary full" type="button">🔄 Load Users</button>
 <div id="usersMessage" class="message hint">Press Load Users to see accounts.</div>
 <div id="adminUserList"></div>
+<h3>🚫 Blocked Emails (deleted accounts)</h3>
+<div id="blockedEmailList"><p class="hint">Load users to see blocked emails.</p></div>
 </section>
 
 <section class="panel" id="commentsPanel" data-view="comments">
@@ -3427,6 +3429,7 @@ $("backfillStart").addEventListener("click",async()=>{
 /* ===== Admin user management (ban / delete) ===== */
 (function(){
   var adminUsers=[];
+  var blockedEmails=[];
   function esc(x){return String(x||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
   function pw(){var el=document.getElementById("password");return el?el.value:"";}
   function opts(method,body){
@@ -3439,7 +3442,7 @@ $("backfillStart").addEventListener("click",async()=>{
     var box=document.getElementById("adminUserList");if(!box)return;
     var q=(document.getElementById("userSearch").value||"").trim().toLowerCase();
     var list=adminUsers.filter(function(u){return !q||(u.name+" "+u.email).toLowerCase().indexOf(q)>-1;});
-    if(!list.length){box.innerHTML='<p class="hint">No users found.</p>';return;}
+    if(!list.length){box.innerHTML='<p class="hint">No users found.</p>';renderBlocked();return;}
     box.innerHTML=list.map(function(u){
       return '<article class="user-card'+(u.banned?" banned":"")+'" data-user-id="'+u.id+'">'
         +'<div class="user-head"><div class="user-name">👤 '+esc(u.name||"KaiFlix User")+'</div>'
@@ -3454,12 +3457,27 @@ $("backfillStart").addEventListener("click",async()=>{
         +'<button type="button" class="danger" data-act="delete" data-id="'+u.id+'">🗑️ Delete Account</button>'
         +'</div></article>';
     }).join("");
+    renderBlocked();
+  }
+  function renderBlocked(){
+    var box=document.getElementById("blockedEmailList");if(!box)return;
+    if(!blockedEmails.length){box.innerHTML='<p class="hint">No blocked emails.</p>';return;}
+    box.innerHTML='<p class="hint">Blocked: '+blockedEmails.length+' email(s). Only a hash is stored, never the plain email.</p>'
+      +blockedEmails.map(function(b){
+        return '<article class="user-card banned">'
+          +'<div class="user-head"><div class="user-name">🚫 '+esc(String(b.email_hash||"").slice(0,12))+'…</div>'
+          +'<span class="banned-badge">Blocked</span></div>'
+          +'<p class="meta">Deleted '+esc(String(b.blocked_at||"").slice(0,10))+'</p>'
+          +'<div class="user-actions"><button type="button" class="secondary" data-unblock="'+esc(b.email_hash)+'">✅ Unblock Email</button></div>'
+          +'</article>';
+      }).join("");
   }
   function load(){
     if(!pw()){msg("Log in as admin first.","error");return;}
     msg("Loading users...");
     api("/admin/users",opts("GET")).then(function(data){
       adminUsers=(data&&data.users)||[];
+      blockedEmails=(data&&data.blocked_emails)||[];
       render();
       msg("Users shown: "+adminUsers.length+" of "+((data&&data.count)||adminUsers.length));
     }).catch(function(e){msg(e.message,"error");});
@@ -3478,16 +3496,28 @@ $("backfillStart").addEventListener("click",async()=>{
     var act=btn.getAttribute("data-act");
     if(act==="ban"&&!confirm("Ban "+label+"? They will be logged out and cannot log in again until you unban them."))return;
     if(act==="unban"&&!confirm("Unban "+label+"? They will be able to log in again."))return;
-    if(act==="delete"&&!confirm("Delete account "+label+" permanently? Their watchlist will be removed. This cannot be undone."))return;
+    if(act==="delete"&&!confirm("Delete account "+label+" permanently? Their watchlist will be removed and this email will be blocked from opening a new account. This cannot be undone."))return;
     btn.disabled=true;
     var call=act==="delete"
       ? api("/admin/users/"+id,opts("DELETE"))
       : api("/admin/users/"+id+"/ban",opts("POST",{banned:act==="ban"}));
     call.then(function(){
-      if(act==="delete")adminUsers=adminUsers.filter(function(x){return x.id!==id;});
+      if(act==="delete"){adminUsers=adminUsers.filter(function(x){return x.id!==id;});load();}
       else if(u)u.banned=(act==="ban");
       render();
-      msg(act==="delete"?"Account deleted.":act==="ban"?"Account banned.":"Account unbanned.");
+      msg(act==="delete"?"Account deleted. Email blocked from re-registering.":act==="ban"?"Account banned.":"Account unbanned.");
+    }).catch(function(err){btn.disabled=false;msg(err.message,"error");});
+  });
+  var blockedBox=document.getElementById("blockedEmailList");
+  if(blockedBox)blockedBox.addEventListener("click",function(e){
+    var btn=e.target.closest?e.target.closest("button[data-unblock]"):null;
+    if(!btn)return;
+    if(!confirm("Unblock this email? It will be able to open a new KaiFlix account again."))return;
+    btn.disabled=true;
+    api("/admin/blocked-emails/"+btn.getAttribute("data-unblock"),opts("DELETE")).then(function(){
+      blockedEmails=blockedEmails.filter(function(b){return b.email_hash!==btn.getAttribute("data-unblock");});
+      renderBlocked();
+      msg("Email unblocked.");
     }).catch(function(err){btn.disabled=false;msg(err.message,"error");});
   });
 })();
