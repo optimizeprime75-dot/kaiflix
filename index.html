@@ -1355,6 +1355,27 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 .msg-reply-bar button{flex:0 0 auto;width:32px;height:32px;border-radius:50%;cursor:pointer;
   font:inherit;font-weight:900;color:#fff;border:1px solid rgba(255,255,255,.3);
   background:rgba(255,255,255,.09)}
+.msg-partner-btn{display:flex;align-items:center;gap:9px;flex:1 1 auto;min-width:0;
+  cursor:pointer;font:inherit;color:#fff;text-align:left;padding:4px 8px 4px 4px;
+  border-radius:14px;border:1px solid transparent;background:none}
+.msg-partner-btn:hover{border-color:rgba(var(--th-rgb,34,211,238),.45);
+  background:rgba(255,255,255,.05)}
+.msg-partner-btn .msg-partner-chev{color:#8fa6bf;font-weight:900;font-size:17px}
+.partner-hero{display:flex;flex-direction:column;align-items:center;text-align:center;
+  gap:6px;padding:26px 16px 20px;border-radius:20px;
+  border:1px solid rgba(255,255,255,.13);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.14),rgba(255,255,255,.035))}
+.partner-avatar{width:88px;height:88px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;background:var(--accent-grad);color:#fff;font-size:38px;font-weight:900}
+.partner-name{margin:6px 0 0;font-size:24px;word-break:break-word}
+.partner-joined{color:#9fb4cc;font-size:13px;font-weight:700}
+.partner-actions{display:grid;gap:10px;margin-top:16px}
+.partner-actions button{width:100%;padding:15px;border-radius:15px;cursor:pointer;
+  font:inherit;font-size:15px;font-weight:900;color:#fff;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07)}
+.partner-actions button.primary{border:0;background:var(--accent-grad)}
+.partner-actions button.danger{color:#fda4af;border-color:rgba(244,63,94,.5);
+  background:rgba(244,63,94,.09)}
 .msg-hint{text-align:center;color:#8fa6bf;font-size:11.5px;font-weight:700;margin-top:8px}
 @media(max-width:640px){
   #profileModal.chat-open{padding:0}
@@ -2052,10 +2073,11 @@ body.comments-sheet-locked{overflow:hidden}
     <div class="profile-page" id="profilePageChat">
       <div class="msg-thread-head">
         <button type="button" class="profile-back" id="msgChatBack" aria-label="Back to messages">‹</button>
-        <div class="msg-avatar" id="msgChatAvatar">K</div>
-        <h3 id="msgChatName">KaiFlix User</h3>
-        <button type="button" class="msg-head-btn danger" id="msgReportBtn">🚩 Report</button>
-        <button type="button" class="msg-head-btn" id="msgBlockBtn">🚫 Block</button>
+        <button type="button" class="msg-partner-btn" id="msgPartnerBtn" aria-label="View profile">
+          <span class="msg-avatar" id="msgChatAvatar">K</span>
+          <h3 id="msgChatName">KaiFlix User</h3>
+          <span class="msg-partner-chev">›</span>
+        </button>
       </div>
       <div class="msg-thread" id="msgThread"></div>
       <div class="msg-blocked-note hidden" id="msgBlockedNote"></div>
@@ -2069,6 +2091,21 @@ body.comments-sheet-locked{overflow:hidden}
       </div>
       <div class="msg-hint">Slide a message to reply ↩️</div>
       <div class="profile-msg" id="msgChatMsg" role="status"></div>
+    </div>
+
+    <div class="profile-page" id="profilePagePartner">
+      <div class="profile-subhead"><button type="button" class="profile-back" id="msgPartnerBack" aria-label="Back to chat">‹</button><h3>👤 Profile</h3></div>
+      <div class="partner-hero">
+        <div class="partner-avatar" id="msgPartnerAvatar">K</div>
+        <h3 class="partner-name" id="msgPartnerName">KaiFlix User</h3>
+        <div class="partner-joined" id="msgPartnerJoined"></div>
+      </div>
+      <div class="partner-actions">
+        <button type="button" class="primary" id="msgPartnerMessageBtn">✉️ Message</button>
+        <button type="button" id="msgBlockBtn">🚫 Block</button>
+        <button type="button" class="danger" id="msgReportBtn">🚩 Report</button>
+      </div>
+      <div class="profile-msg" id="msgPartnerMsg" role="status"></div>
     </div>
 
     <div class="profile-page" id="profilePageDelete">
@@ -6205,7 +6242,7 @@ const PROFILE_PAGE_TITLES = {
   home: "👤 My Profile", comments: "💬 My Comments",
   replies: "↩️ Replies to me", theme: "🎨 Theme",
   name: "✏️ Change Name", password: "🔑 Password",
-  messages: "✉️ Messages", chat: "✉️ Messages",
+  messages: "✉️ Messages", chat: "✉️ Messages", partner: "👤 Profile",
   delete: "⚠️ Delete Account",
 };
 function showProfilePage(page, back) {
@@ -6222,13 +6259,13 @@ function showProfilePage(page, back) {
   const box = document.querySelector(".profile-box");
   if (box) box.scrollTop = 0;
   const modal = profileEl("profileModal");
-  if (modal) modal.classList.toggle("chat-open", page === "chat");
-  if (box) box.classList.toggle("chat-open", page === "chat");
-  if (page !== "chat") clearMsgReply();
+  if (modal) modal.classList.toggle("chat-open", page === "chat" || page === "partner");
+  if (box) box.classList.toggle("chat-open", page === "chat" || page === "partner");
+  if (page !== "chat" && page !== "partner") clearMsgReply();
   if (page === "delete") {
     profileEl("profileDeleteBox").classList.remove("hidden");
   }
-  if (page === "messages" || page === "chat") startMsgPolling();
+  if (page === "messages" || page === "chat" || page === "partner") startMsgPolling();
   if (page === "messages") loadMsgChats();
 }
 document.querySelectorAll("[data-profile-page]").forEach(btn => {
@@ -6249,7 +6286,8 @@ profileEl("profileModal").addEventListener("click", event => {
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" ||
       profileEl("profileModal").classList.contains("hidden")) return;
-  if (profilePage === "chat") { showProfilePage("messages", true); loadMsgChats(); }
+  if (profilePage === "partner") showProfilePage("chat", true);
+  else if (profilePage === "chat") { showProfilePage("messages", true); loadMsgChats(); }
   else if (profilePage !== "home") showProfilePage("home", true);
   else closeProfile();
 });
@@ -6637,6 +6675,7 @@ function renderMsgChatState(data) {
   msgChatOther = data.other;
   msgEl("msgChatName").textContent = data.other.name || "KaiFlix User";
   msgEl("msgChatAvatar").textContent = msgAvatarText(data.other.name);
+  renderMsgPartner(data.other);
   const blockBtn = msgEl("msgBlockBtn");
   blockBtn.textContent = data.blocked_by_me ? "✅ Unblock" : "🚫 Block";
   const note = msgEl("msgBlockedNote");
@@ -6685,7 +6724,7 @@ function msgPollTick() {
   msgPollTimer = null;
   if (msgEl("profileModal").classList.contains("hidden")) return;
   if (!document.hidden) {
-    if (profilePage === "chat") loadMsgThread(true);
+    if (profilePage === "chat" || profilePage === "partner") loadMsgThread(true);
     else if (profilePage === "messages") loadMsgChats();
     else refreshMsgUnread();
   }
@@ -6694,7 +6733,7 @@ function msgPollTick() {
 function startMsgPolling() {
   stopMsgPolling();
   if (msgEl("profileModal").classList.contains("hidden")) return;
-  const delay = profilePage === "chat" ? MSG_POLL.chat
+  const delay = (profilePage === "chat" || profilePage === "partner") ? MSG_POLL.chat
     : profilePage === "messages" ? MSG_POLL.list : MSG_POLL.unread;
   msgPollTimer = setTimeout(msgPollTick, delay);
 }
@@ -6707,6 +6746,19 @@ document.addEventListener("visibilitychange", () => {
     msgPollTick();
   }
 });
+function renderMsgPartner(other) {
+  if (!other) return;
+  msgEl("msgPartnerName").textContent = other.name || "KaiFlix User";
+  msgEl("msgPartnerAvatar").textContent = msgAvatarText(other.name);
+  const joinedEl = msgEl("msgPartnerJoined");
+  if (other.joined) {
+    const d = new Date(String(other.joined).replace(" ", "T") +
+      (String(other.joined).includes("T") ? "" : "Z"));
+    joinedEl.textContent = isNaN(d) ? "" :
+      "KaiFlix member since " + d.toLocaleDateString(undefined,
+        { month: "long", year: "numeric" });
+  } else joinedEl.textContent = "KaiFlix member";
+}
 async function openMsgChat(other) {
   msgChatOther = other;
   msgKnownIds = new Set();
@@ -6720,6 +6772,7 @@ async function openMsgChat(other) {
   showProfilePage("chat", false);
   msgEl("msgChatName").textContent = other.name || "KaiFlix User";
   msgEl("msgChatAvatar").textContent = msgAvatarText(other.name);
+  renderMsgPartner(other);
   await loadMsgThread(false);
 }
 async function sendMsg() {
@@ -6788,6 +6841,8 @@ async function reportMsgUser(messageId) {
       }) });
     profileMsg("msgChatMsg",
       "✅ Reported. The admin will check it.", true);
+    profileMsg("msgPartnerMsg",
+      "✅ Reported. The admin will check it.", true);
   } catch (error) {
     profileMsg("msgChatMsg", error.message || "Could not report.");
   }
@@ -6827,6 +6882,8 @@ async function reportMsgUser(messageId) {
       await loadMsgThread(true);
       profileMsg("msgChatMsg",
         unblocking ? "✅ Unblocked." : "🚫 Blocked.", true);
+      profileMsg("msgPartnerMsg",
+        unblocking ? "✅ Unblocked." : "🚫 Blocked.", true);
     } catch (error) {
       profileMsg("msgChatMsg", error.message || "Could not update block.");
     } finally {
@@ -6853,6 +6910,19 @@ async function reportMsgUser(messageId) {
   }
   const reportBtn = msgEl("msgReportBtn");
   if (reportBtn) reportBtn.addEventListener("click", () => reportMsgUser(null));
+  const partnerBtn = msgEl("msgPartnerBtn");
+  if (partnerBtn) partnerBtn.addEventListener("click", () => {
+    if (!msgChatOther) return;
+    renderMsgPartner(msgChatOther);
+    profileMsg("msgPartnerMsg", "");
+    showProfilePage("partner", false);
+  });
+  const partnerBack = msgEl("msgPartnerBack");
+  if (partnerBack) partnerBack.addEventListener("click", () =>
+    showProfilePage("chat", true));
+  const partnerMsg = msgEl("msgPartnerMessageBtn");
+  if (partnerMsg) partnerMsg.addEventListener("click", () =>
+    showProfilePage("chat", true));
 })();
 window.__kfRefreshMsgUnread = refreshMsgUnread;
 window.__kfOpenMsgChat = openMsgChat;

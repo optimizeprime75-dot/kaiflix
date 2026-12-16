@@ -2085,7 +2085,7 @@ async function handleMessenger(request, env, path, url) {
       return privateJson({ error: "You cannot message yourself" }, 400);
     }
     const other = await env.DB.prepare(
-      "SELECT id, name, banned FROM users WHERE id = ?").bind(otherId).first();
+      "SELECT id, name, banned, created_at FROM users WHERE id = ?").bind(otherId).first();
     if (!other) return privateJson({ error: "User not found" }, 404);
 
     if (request.method === "GET") {
@@ -2110,7 +2110,8 @@ async function handleMessenger(request, env, path, url) {
       return privateJson({
         conversation_id: conv ? conv.id : null,
         other: { id: other.id, name: other.name || "KaiFlix User",
-                 banned: Boolean(other.banned) },
+                 banned: Boolean(other.banned),
+                 joined: other.created_at || null },
         blocked_by_me: blocks.blocked_by_me,
         blocked_me: blocks.blocked_me,
         messages,
