@@ -1267,6 +1267,52 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
   .side-menu,.menu-backdrop,.menu-btn,.menu-item{transition:none}
 }
 </style>
+
+<style id="themePickerStyles">
+/* Theme picker: 12 accent themes via html[data-theme]. Layout/blur unchanged. */
+html[data-theme="cyan"]{--bg:#030b16;--panel:#0a1626;--gold:#22d3ee;--gold-light:#a5f3fc;--gold-dark:#0369a1;--th-rgb:34,211,238;--th-grad:linear-gradient(145deg,#38bdf8,#0284c7 55%,#1e40af);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(34,211,238,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(34,211,238,.05))}
+html[data-theme="red"]{--bg:#0d0306;--panel:#1a0a0e;--gold:#ff2e4d;--gold-light:#ffb3c1;--gold-dark:#b3122e;--th-rgb:255,46,77;--th-grad:linear-gradient(145deg,#fb7185,#e11d48 55%,#7f1d2d);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(255,46,77,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(255,46,77,.05))}
+html[data-theme="purple"]{--bg:#0b0516;--panel:#170b2b;--gold:#a855f7;--gold-light:#e9d5ff;--gold-dark:#7e22ce;--th-rgb:168,85,247;--th-grad:linear-gradient(145deg,#c084fc,#9333ea 55%,#581c87);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(168,85,247,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(168,85,247,.05))}
+html[data-theme="green"]{--bg:#03120a;--panel:#0a2013;--gold:#22c55e;--gold-light:#bbf7d0;--gold-dark:#15803d;--th-rgb:34,197,94;--th-grad:linear-gradient(145deg,#4ade80,#16a34a 55%,#14532d);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(34,197,94,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(34,197,94,.05))}
+html[data-theme="gold"]{--bg:#0d0903;--panel:#1c1408;--gold:#f5c451;--gold-light:#ffe3a0;--gold-dark:#b45309;--th-rgb:245,196,81;--th-grad:linear-gradient(145deg,#ffe3a0,#f5c451 55%,#92400e);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(245,196,81,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(245,196,81,.05))}
+html[data-theme="pink"]{--bg:#14040d;--panel:#240a18;--gold:#ec4899;--gold-light:#fbcfe8;--gold-dark:#be185d;--th-rgb:236,72,153;--th-grad:linear-gradient(145deg,#f9a8d4,#db2777 55%,#831843);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(236,72,153,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(236,72,153,.05))}
+html[data-theme="orange"]{--bg:#140a03;--panel:#241206;--gold:#f97316;--gold-light:#fed7aa;--gold-dark:#c2410c;--th-rgb:249,115,22;--th-grad:linear-gradient(145deg,#fb923c,#ea580c 55%,#7c2d12);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(249,115,22,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(249,115,22,.05))}
+html[data-theme="teal"]{--bg:#02120f;--panel:#07211c;--gold:#14b8a6;--gold-light:#99f6e4;--gold-dark:#0f766e;--th-rgb:20,184,166;--th-grad:linear-gradient(145deg,#2dd4bf,#0d9488 55%,#134e4a);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(20,184,166,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(20,184,166,.05))}
+html[data-theme="indigo"]{--bg:#050514;--panel:#0e0e2b;--gold:#6366f1;--gold-light:#c7d2fe;--gold-dark:#4338ca;--th-rgb:99,102,241;--th-grad:linear-gradient(145deg,#818cf8,#4f46e5 55%,#312e81);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(99,102,241,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(99,102,241,.05))}
+html[data-theme="rose"]{--bg:#12040a;--panel:#200a12;--gold:#e11d48;--gold-light:#fecdd3;--gold-dark:#9f1239;--th-rgb:225,29,72;--th-grad:linear-gradient(145deg,#fb7185,#be123c 55%,#881337);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(225,29,72,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(225,29,72,.05))}
+html[data-theme="lime"]{--bg:#0a1203;--panel:#16240a;--gold:#84cc16;--gold-light:#d9f99d;--gold-dark:#4d7c0f;--th-rgb:132,204,22;--th-grad:linear-gradient(145deg,#a3e635,#65a30d 55%,#365314);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(132,204,22,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(132,204,22,.05))}
+html[data-theme="silver"]{--bg:#0a0d12;--panel:#151a22;--gold:#cbd5e1;--gold-light:#f1f5f9;--gold-dark:#64748b;--th-rgb:203,213,225;--th-grad:linear-gradient(145deg,#e2e8f0,#94a3b8 55%,#475569);--accent-grad:var(--th-grad);--accent-glow:0 10px 28px rgba(203,213,225,.32);--lg-fill:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 55%,rgba(203,213,225,.05))}
+body{background:radial-gradient(1100px 520px at 85% -10%,rgba(var(--th-rgb,34,211,238),.16),transparent 60%),radial-gradient(900px 600px at -10% 30%,rgba(var(--th-rgb,34,211,238),.10),transparent 60%),var(--bg)}
+body::before{background:radial-gradient(circle,rgba(var(--th-rgb,34,211,238),.20),transparent 62%)}
+body::after{background:radial-gradient(circle,rgba(var(--th-rgb,34,211,238),.24),transparent 62%)}
+::selection{background:rgba(var(--th-rgb,34,211,238),.55);color:#fff}
+.logo span,.side-menu-brand span{color:var(--gold);text-shadow:0 0 18px rgba(var(--th-rgb,34,211,238),.55)}
+nav a:hover,nav a:focus-visible{background:rgba(var(--th-rgb,34,211,238),.16);border-color:rgba(var(--th-rgb,34,211,238),.45)}
+nav a.active{background:rgba(var(--th-rgb,34,211,238),.18);color:#fff}
+.search-icon{color:var(--gold)}
+.search:focus{border-color:rgba(var(--th-rgb,34,211,238),.75);box-shadow:var(--lg-rim),0 0 0 3px rgba(var(--th-rgb,34,211,238),.18),0 12px 32px rgba(0,0,0,.42)}
+.dot.active{background:var(--th-grad);box-shadow:0 0 12px rgba(var(--th-rgb,34,211,238),.65)}
+.slide[data-pos="0"]{border-color:rgba(var(--th-rgb,34,211,238),.65);box-shadow:0 24px 56px rgba(0,0,0,.6),0 0 42px rgba(var(--th-rgb,34,211,238),.28)}
+.hero{background:radial-gradient(ellipse at 50% 18%,rgba(var(--th-rgb,34,211,238),.20),transparent 55%),radial-gradient(ellipse at 12% 100%,rgba(var(--th-rgb,34,211,238),.12),transparent 50%)}
+.theme-section{padding:14px 16px 6px}
+.theme-section h3{margin:0 0 4px;font-size:15px;color:#fff}
+.theme-section p{margin:0 0 10px;font-size:12px;color:var(--muted)}
+.theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.theme-opt{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#dbe9f5;font-size:11px;cursor:pointer}
+.theme-opt .theme-dot{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35)}
+.theme-opt.active{border-color:var(--gold);background:rgba(var(--th-rgb,34,211,238),.16);color:#fff}
+.theme-btn{display:none}
+@media(min-width:701px){
+  .theme-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);cursor:pointer;margin-left:8px;flex:none}
+  .theme-btn .theme-dot{width:18px;height:18px;border-radius:50%;background:var(--th-grad);border:2px solid rgba(255,255,255,.4)}
+  .theme-pop{position:fixed;top:76px;right:28px;z-index:120;width:320px;padding:16px;border-radius:20px;background:rgba(10,18,30,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .theme-pop[hidden]{display:none}
+}
+@media(max-width:700px){.theme-pop{display:none}}
+</style>
+<script id="themeEarlyScript">
+(function(){try{var t=localStorage.getItem("kaiflixTheme");var ok=["cyan","red","purple","green","gold","pink","orange","teal","indigo","rose","lime","silver"];document.documentElement.dataset.theme=ok.indexOf(t)>=0?t:"cyan";}catch(e){document.documentElement.dataset.theme="cyan";}})();
+</script>
 </head>
 
 <body>
@@ -1296,7 +1342,9 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
     <a href="#watchlist" data-nav-watchlist aria-label="My Watchlist"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/></svg><span>Watchlist</span><span class="nav-badge" id="watchlistCount" hidden>0</span></a>
 <a href="#account" data-nav-account aria-label="Log in or sign up"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><span class="auth-avatar" aria-hidden="true">K</span><span class="auth-nav-label">Account</span></a>
   </nav>
+  <button type="button" class="theme-btn" id="themeBtn" aria-label="Colour theme" aria-haspopup="true" aria-expanded="false"><span class="theme-dot" aria-hidden="true"></span></button>
 </header>
+<div class="theme-pop" id="themePop" hidden role="dialog" aria-label="Colour theme"><div class="theme-section" style="padding:0"><h3>🎨 Theme</h3><p>Pick your colour.</p><div class="theme-grid" id="themeGridDesktop"></div></div></div>
 
 <div class="menu-backdrop" id="menuBackdrop" aria-hidden="true"></div>
 <aside class="side-menu" id="sideMenu" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true">
@@ -1331,6 +1379,12 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
     <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/></svg>
     <span>Report a Problem<small>Broken link or wrong info</small></span>
   </button>
+
+  <div class="menu-divider" aria-hidden="true"></div>
+  <div class="theme-section" aria-label="Colour theme">
+    <h3>🎨 Theme</h3><p>Pick your colour. Saved on this device and your account.</p>
+    <div class="theme-grid" id="themeGridMenu"></div>
+  </div>
   <div class="side-menu-foot">KAIFLIX ✦</div>
 </aside>
 
@@ -4833,6 +4887,7 @@ async function onLoggedIn(user) {
   currentAccount = user;
   renderAccountNav();
   renderAuthModal();
+  if (window.__kfSyncTheme) window.__kfSyncTheme();
   await mergeServerLists();
 }
 
@@ -5040,6 +5095,61 @@ initAccount();
   });
   const installItem = menu.querySelector("[data-menu-install]");
   if (installItem) installItem.addEventListener("click", () => closeMenu());
+})();
+</script>
+
+<script id="themePickerScript">
+(function(){
+  var THEMES=[{id:"cyan",name:"Blue/Cyan",dot:"linear-gradient(145deg,#38bdf8,#0284c7)"},{id:"red",name:"Red/Black",dot:"linear-gradient(145deg,#fb7185,#e11d48)"},{id:"purple",name:"Purple",dot:"linear-gradient(145deg,#c084fc,#9333ea)"},{id:"green",name:"Green",dot:"linear-gradient(145deg,#4ade80,#16a34a)"},{id:"gold",name:"Gold/Black",dot:"linear-gradient(145deg,#ffe3a0,#f5c451)"},{id:"pink",name:"Pink",dot:"linear-gradient(145deg,#f9a8d4,#db2777)"},{id:"orange",name:"Orange",dot:"linear-gradient(145deg,#fb923c,#ea580c)"},{id:"teal",name:"Teal",dot:"linear-gradient(145deg,#2dd4bf,#0d9488)"},{id:"indigo",name:"Indigo",dot:"linear-gradient(145deg,#818cf8,#4f46e5)"},{id:"rose",name:"Crimson/Rose",dot:"linear-gradient(145deg,#fb7185,#be123c)"},{id:"lime",name:"Lime",dot:"linear-gradient(145deg,#a3e635,#65a30d)"},{id:"silver",name:"Silver",dot:"linear-gradient(145deg,#e2e8f0,#94a3b8)"}];
+  var KEY="kaiflixTheme";
+  function current(){return document.documentElement.dataset.theme||"cyan";}
+  function mark(){
+    document.querySelectorAll(".theme-opt").forEach(function(b){
+      var on=b.dataset.themeId===current();
+      b.classList.toggle("active",on); b.setAttribute("aria-pressed",on?"true":"false");
+    });
+  }
+  function apply(id,save){
+    if(!THEMES.some(function(t){return t.id===id;})) id="cyan";
+    document.documentElement.dataset.theme=id;
+    try{localStorage.setItem(KEY,id);}catch(e){}
+    mark();
+    if(save && typeof currentAccount!=="undefined" && currentAccount){
+      authApi("/api/user/theme",{method:"PUT",body:JSON.stringify({theme:id})}).catch(function(){});
+    }
+  }
+  function build(el){
+    if(!el) return;
+    THEMES.forEach(function(t){
+      var b=document.createElement("button");
+      b.type="button"; b.className="theme-opt"; b.dataset.themeId=t.id;
+      b.setAttribute("aria-label",t.name+" theme");
+      b.innerHTML='<span class="theme-dot" style="background:'+t.dot+'"></span><span>'+t.name+'</span>';
+      b.addEventListener("click",function(){apply(t.id,true);});
+      el.appendChild(b);
+    });
+  }
+  build(document.getElementById("themeGridMenu"));
+  build(document.getElementById("themeGridDesktop"));
+  mark();
+  var btn=document.getElementById("themeBtn"), pop=document.getElementById("themePop");
+  if(btn&&pop){
+    btn.addEventListener("click",function(e){e.stopPropagation();pop.hidden=!pop.hidden;btn.setAttribute("aria-expanded",pop.hidden?"false":"true");});
+    document.addEventListener("click",function(e){if(!pop.hidden&&!pop.contains(e.target)){pop.hidden=true;btn.setAttribute("aria-expanded","false");}});
+    document.addEventListener("keydown",function(e){if(e.key==="Escape")pop.hidden=true;});
+  }
+  // Account sync merge: server theme wins if set (non-default);
+  // otherwise a local non-default choice is pushed to the account.
+  window.__kfSyncTheme=function(){
+    if(typeof currentAccount==="undefined"||!currentAccount) return;
+    authApi("/api/user/theme").then(function(data){
+      var server=data&&data.theme;
+      if(server&&server!=="cyan"){apply(server,false);}
+      else if(current()!=="cyan"){
+        authApi("/api/user/theme",{method:"PUT",body:JSON.stringify({theme:current()})}).catch(function(){});
+      }
+    }).catch(function(){});
+  };
 })();
 </script>
 </body>

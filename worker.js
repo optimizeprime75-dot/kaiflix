@@ -1491,6 +1491,24 @@ async function handleAuth(request, env, path) {
   return authJson({ user: publicUser(user) }, 200, token);
 }
 
+
+const KF_THEMES = ["cyan","red","purple","green","gold","pink","orange","teal","indigo","rose","lime","silver"];
+async function handleUserTheme(request, env) {
+  const user = await currentUser(request, env);
+  if (!user || user.banned) return privateJson({ error: "Please log in" }, 401);
+  if (request.method === "GET") {
+    const row = await env.DB.prepare("SELECT theme FROM users WHERE id = ?").bind(user.id).first();
+    const theme = row && KF_THEMES.includes(row.theme) ? row.theme : "cyan";
+    return privateJson({ theme });
+  }
+  if (request.method !== "PUT") return json({ error: "Method not allowed" }, 405);
+  const { body, error } = await readBody(request);
+  if (error) return privateJson({ error }, 400);
+  if (!KF_THEMES.includes(body.theme)) return privateJson({ error: "Unknown theme" }, 400);
+  await env.DB.prepare("UPDATE users SET theme = ? WHERE id = ?").bind(body.theme, user.id).run();
+  return privateJson({ success: true, theme: body.theme });
+}
+
 async function handleUserList(request, env, path) {
   const user = await currentUser(request, env);
   if (!user || user.banned) return privateJson({ error: "Please log in" }, 401);
@@ -1660,7 +1678,7 @@ export default {
 
       // Visitor accounts: session-cookie routes, never admin-password routes.
       const isAuthRoute = path.startsWith("/api/auth/");
-      const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent";
+      const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent" || path === "/api/user/theme";
       const isAdminUsersRoute = path === "/api/admin/users" ||
         /^\/api\/admin\/users\/\d+(?:\/ban)?$/.test(path);
 
@@ -1702,6 +1720,7 @@ export default {
       /* ---------- USER ACCOUNTS ---------- */
 
       if (isAuthRoute) return handleAuth(request, env, path);
+      if (path === "/api/user/theme") return handleUserTheme(request, env);
       if (isUserRoute) return handleUserList(request, env, path);
       if (isAdminUsersRoute) {
         if (path === "/api/admin/users") {
