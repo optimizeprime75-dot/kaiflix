@@ -382,6 +382,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#reportsPanel">🚩 Reports</a>
 <a href="#requestsPanel">✦ Requests</a>
+<a href="#usersPanel">👤 Users</a>
 <a href="#backfillPanel">🧩 Metadata Backfill</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 <button id="logoutBtn" type="button" class="secondary side-logout">🚪 Logout</button>
@@ -399,6 +400,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#reportsPanel">🚩 Reports</a>
 <a href="#requestsPanel">✦ Requests</a>
+<a href="#usersPanel">👤 Users</a>
 <a href="#backfillPanel">🧩 Backfill</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 </nav>
@@ -440,6 +442,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a class="btn-link" href="#categoriesPanel">🗂️ Categories</a>
 <a class="btn-link" href="#reportsPanel">🚩 Reports</a>
 <a class="btn-link" href="#requestsPanel">✦ Requests</a>
+<a class="btn-link" href="#usersPanel">👤 Users</a>
 <a class="btn-link" href="#backfillPanel">🧩 Metadata Backfill</a>
 <a class="btn-link" href="#announcementsPanel">📣 Announcements</a>
 </div>
@@ -772,6 +775,16 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div id="requestList"></div>
 </section>
 
+
+<section class="panel" id="usersPanel" data-view="users">
+<h2>👤 Registered Users</h2>
+<p class="hint">Every KaiFlix account. Ban risky accounts (they cannot log in), or delete an account completely.</p>
+<label for="userSearch">Search users</label>
+<input id="userSearch" type="search" placeholder="Name or email..." autocomplete="off">
+<button id="loadUsers" class="secondary full" type="button">🔄 Load Users</button>
+<div id="usersMessage" class="message hint">Press Load Users to see accounts.</div>
+<div id="adminUserList"></div>
+</section>
 <section class="panel" id="backfillPanel" data-view="backfill">
 <h2>🧩 Metadata Backfill</h2>
 <p class="hint">Fills the empty director, runtime, language, trailer and cast of titles already in the catalog, using TMDB. Fields that already have a value are never overwritten, and the IMDb rating is never changed. Watch/download links, posters, descriptions, genres and collections stay exactly as they are.</p>
@@ -1623,6 +1636,10 @@ function renderReports(){
     meta.className="meta";
     meta.textContent=(r.content_type||"")+" • "+(r.problem_type||"")+" • "+reportDate(r.created_at);
 
+    const who=document.createElement("p");
+    who.className="meta";
+    who.textContent=r.user_id?("👤 "+(r.user_name||"KaiFlix User")+" · "+(r.user_email||"")):"👤 Guest (not logged in)";
+
     const desc=document.createElement("div");
     desc.className="report-desc";
     desc.textContent=r.description||"";
@@ -1651,7 +1668,7 @@ function renderReports(){
     actions.className="actions";
     actions.append(button("🗑️ Delete Report","danger",()=>deleteReport(r)));
 
-    c.append(head,meta,desc,row,actions);
+    c.append(head,meta,who,desc,row,actions);
     list.append(c);
   });
 }
@@ -1751,7 +1768,10 @@ function renderRequests(){
     meta.className="meta";
     meta.textContent=(r.category||"")+(r.year?" • "+r.year:"")+" • "+reportDate(r.created_at);
 
-    c.append(head,meta);
+    const who=document.createElement("p");
+    who.className="meta";
+    who.textContent=r.user_id?("👤 "+(r.user_name||"KaiFlix User")+" · "+(r.user_email||"")):"👤 Guest (not logged in)";
+    c.append(head,meta,who);
 
     if(r.note){
       const note=document.createElement("div");
@@ -3029,9 +3049,9 @@ $("backfillStart").addEventListener("click",async()=>{
     dashboardPanel:"home",loginPanel:"home",addPanel:"home",
     catalogPanel:"catalog",editPanel:"catalog",seriesPanel:"catalog",episodePanel:"catalog",
     genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports",
-    requestsPanel:"requests",backfillPanel:"backfill",announcementsPanel:"announcements"
+    requestsPanel:"requests",usersPanel:"users",backfillPanel:"backfill",announcementsPanel:"announcements"
   };
-  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
+  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
   var currentView="home";
   function setActiveNav(view){
     document.querySelectorAll(".side-nav a,.topnav a").forEach(function(x){
@@ -3376,6 +3396,86 @@ $("backfillStart").addEventListener("click",async()=>{
     if(document.body.classList.contains("admin-locked")){extraLoaded=false;skeletonShown=false;return;}
     maybeSkeleton();loadExtraStats();animateView();
   }).observe(document.body,{attributes:true,attributeFilter:["class"]});
+})();
+</script>
+
+<style>
+.user-card{border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;background:rgba(255,255,255,.03)}
+.user-card.banned{border-color:rgba(255,46,77,.55)}
+.user-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.user-name{font-weight:900;word-break:break-word}
+.banned-badge{background:rgba(255,46,77,.18);color:#ffb3c1;border:1px solid rgba(255,46,77,.5);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:900}
+.user-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.user-actions button{flex:1;min-width:110px}
+</style>
+
+<script>
+/* ===== Admin user management (ban / delete) ===== */
+(function(){
+  var adminUsers=[];
+  function esc(x){return String(x||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function pw(){var el=document.getElementById("password");return el?el.value:"";}
+  function opts(method,body){
+    var o={method:method,headers:{"X-Admin-Password":pw()}};
+    if(body){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(body);}
+    return o;
+  }
+  function msg(t,cls){var el=document.getElementById("usersMessage");if(el){el.textContent=t;el.className="message hint "+(cls||"");}}
+  function render(){
+    var box=document.getElementById("adminUserList");if(!box)return;
+    var q=(document.getElementById("userSearch").value||"").trim().toLowerCase();
+    var list=adminUsers.filter(function(u){return !q||(u.name+" "+u.email).toLowerCase().indexOf(q)>-1;});
+    if(!list.length){box.innerHTML='<p class="hint">No users found.</p>';return;}
+    box.innerHTML=list.map(function(u){
+      return '<article class="user-card'+(u.banned?" banned":"")+'" data-user-id="'+u.id+'">'
+        +'<div class="user-head"><div class="user-name">👤 '+esc(u.name||"KaiFlix User")+'</div>'
+        +(u.banned?'<span class="banned-badge">🚫 Banned</span>':"")+'</div>'
+        +'<p class="meta">'+esc(u.email)+' · '+esc(u.provider||(u.google?"Google":"Email"))
+        +' · Joined '+esc(String(u.created_at||"").slice(0,10))
+        +' · Watchlist: '+Number(u.watchlist_count||0)+' · Recent: '+Number(u.recent_count||0)+'</p>'
+        +'<div class="user-actions">'
+        +(u.banned
+          ? '<button type="button" class="secondary" data-act="unban" data-id="'+u.id+'">✅ Unban</button>'
+          : '<button type="button" class="secondary" data-act="ban" data-id="'+u.id+'">🚫 Ban</button>')
+        +'<button type="button" class="danger" data-act="delete" data-id="'+u.id+'">🗑️ Delete Account</button>'
+        +'</div></article>';
+    }).join("");
+  }
+  function load(){
+    if(!pw()){msg("Log in as admin first.","error");return;}
+    msg("Loading users...");
+    api("/admin/users",opts("GET")).then(function(data){
+      adminUsers=(data&&data.users)||[];
+      render();
+      msg("Users shown: "+adminUsers.length+" of "+((data&&data.count)||adminUsers.length));
+    }).catch(function(e){msg(e.message,"error");});
+  }
+  var loadBtn=document.getElementById("loadUsers");
+  if(loadBtn)loadBtn.addEventListener("click",load);
+  var search=document.getElementById("userSearch");
+  if(search)search.addEventListener("input",render);
+  var box=document.getElementById("adminUserList");
+  if(box)box.addEventListener("click",function(e){
+    var btn=e.target.closest?e.target.closest("button[data-act]"):null;
+    if(!btn)return;
+    var id=Number(btn.getAttribute("data-id"));
+    var u=adminUsers.filter(function(x){return x.id===id;})[0];
+    var label=u?((u.name||"KaiFlix User")+" ("+u.email+")"):("#"+id);
+    var act=btn.getAttribute("data-act");
+    if(act==="ban"&&!confirm("Ban "+label+"? They will be logged out and cannot log in again until you unban them."))return;
+    if(act==="unban"&&!confirm("Unban "+label+"? They will be able to log in again."))return;
+    if(act==="delete"&&!confirm("Delete account "+label+" permanently? Their watchlist will be removed. This cannot be undone."))return;
+    btn.disabled=true;
+    var call=act==="delete"
+      ? api("/admin/users/"+id,opts("DELETE"))
+      : api("/admin/users/"+id+"/ban",opts("POST",{banned:act==="ban"}));
+    call.then(function(){
+      if(act==="delete")adminUsers=adminUsers.filter(function(x){return x.id!==id;});
+      else if(u)u.banned=(act==="ban");
+      render();
+      msg(act==="delete"?"Account deleted.":act==="ban"?"Account banned.":"Account unbanned.");
+    }).catch(function(err){btn.disabled=false;msg(err.message,"error");});
+  });
 })();
 </script>
 </body>

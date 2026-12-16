@@ -1328,7 +1328,7 @@ async function currentUser(request, env) {
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.google_sub, u.created_at
+    `SELECT u.id, u.email, u.name, u.google_sub, u.created_at, u.banned
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND datetime(s.expires_at) > datetime('now')`
   ).bind(tokenHash).first();
@@ -1368,6 +1368,14 @@ async function handleAuth(request, env, path) {
   if (path === "/api/auth/me") {
     if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
     const user = await currentUser(request, env);
+    if (user && user.banned) {
+      const token = readSessionToken(request);
+      if (token) {
+        await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?")
+          .bind(await sha256Hex(token)).run();
+      }
+      return authJson({ user: null, banned: true }, 200, null);
+    }
     return privateJson({ user: user ? publicUser(user) : null });
   }
   if (path === "/api/auth/logout") {
@@ -1413,8 +1421,11 @@ async function handleAuth(request, env, path) {
     const email = String(info.email).toLowerCase();
     const name = String(info.name || "").slice(0, 80);
     let user = await env.DB.prepare(
-      "SELECT id, email, name, google_sub, created_at FROM users WHERE google_sub = ? OR email = ?"
+      "SELECT id, email, name, google_sub, created_at, banned FROM users WHERE google_sub = ? OR email = ?"
     ).bind(info.sub, email).first();
+    if (user && user.banned) {
+      return privateJson({ error: "This account has been banned. Contact the admin if you think this is a mistake." }, 403);
+    }
     if (!user) {
       const inserted = await env.DB.prepare(
         "INSERT INTO users (email, name, google_sub) VALUES (?, ?, ?)"
@@ -1464,7 +1475,7 @@ async function handleAuth(request, env, path) {
   }
 
   const user = await env.DB.prepare(
-    "SELECT id, email, name, password_hash, salt, google_sub, created_at FROM users WHERE email = ?"
+    "SELECT id, email, name, password_hash, salt, google_sub, created_at, banned FROM users WHERE email = ?"
   ).bind(email).first();
   if (!user || !user.password_hash || !user.salt) {
     return privateJson({ error: "Email or password is incorrect" }, 401);
@@ -1473,13 +1484,16 @@ async function handleAuth(request, env, path) {
   if (!timingSafeEqual(candidate, user.password_hash)) {
     return privateJson({ error: "Email or password is incorrect" }, 401);
   }
+  if (user.banned) {
+    return privateJson({ error: "This account has been banned. Contact the admin if you think this is a mistake." }, 403);
+  }
   const token = await createSession(env, user.id);
   return authJson({ user: publicUser(user) }, 200, token);
 }
 
 async function handleUserList(request, env, path) {
   const user = await currentUser(request, env);
-  if (!user) return privateJson({ error: "Please log in" }, 401);
+  if (!user || user.banned) return privateJson({ error: "Please log in" }, 401);
   const isWatchlist = path === "/api/user/watchlist";
   const table = isWatchlist ? "user_watchlist" : "user_recent";
   const timeCol = isWatchlist ? "added_at" : "viewed_at";
@@ -1513,18 +1527,53 @@ async function handleUserList(request, env, path) {
 async function handleAdminUsers(env) {
   const countRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").first();
   const result = await env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.google_sub, u.created_at,
-            (SELECT COUNT(*) FROM user_watchlist w WHERE w.user_id = u.id) AS watchlist_count
-     FROM users u ORDER BY u.id DESC LIMIT 200`
+    `SELECT u.id, u.email, u.name, u.google_sub, u.created_at, u.banned, u.banned_at,
+            (SELECT COUNT(*) FROM user_watchlist w WHERE w.user_id = u.id) AS watchlist_count,
+            (SELECT COUNT(*) FROM user_recent v WHERE v.user_id = u.id) AS recent_count
+     FROM users u ORDER BY u.id DESC LIMIT 1000`
   ).all();
   return privateJson({
     count: countRow ? countRow.c : 0,
     users: result.results.map(r => ({
       id: r.id, email: r.email, name: r.name || "",
-      google: Boolean(r.google_sub), created_at: r.created_at,
-      watchlist_count: r.watchlist_count,
+      google: Boolean(r.google_sub), provider: r.google_sub ? "Google" : "Email",
+      created_at: r.created_at, banned: Boolean(r.banned), banned_at: r.banned_at || null,
+      watchlist_count: r.watchlist_count, recent_count: r.recent_count,
     })),
   });
+}
+
+async function handleAdminUserAction(request, env, path) {
+  const banMatch = path.match(/^\/api\/admin\/users\/(\d+)\/ban$/);
+  const idMatch = path.match(/^\/api\/admin\/users\/(\d+)$/);
+  const id = Number((banMatch || idMatch)[1]);
+  const existing = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(id).first();
+  if (!existing) return privateJson({ error: "User not found" }, 404);
+  if (banMatch) {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const { body, error } = await readBody(request);
+    if (error) return privateJson({ error }, 400);
+    const banned = body.banned === true;
+    if (banned) {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE users SET banned = 1, banned_at = datetime('now') WHERE id = ?").bind(id),
+        env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+      ]);
+    } else {
+      await env.DB.prepare("UPDATE users SET banned = 0, banned_at = NULL WHERE id = ?").bind(id).run();
+    }
+    return privateJson({ success: true, id, banned });
+  }
+  if (request.method !== "DELETE") return json({ error: "Method not allowed" }, 405);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE reports SET user_id = NULL WHERE user_id = ?").bind(id),
+    env.DB.prepare("UPDATE requests SET user_id = NULL WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM user_watchlist WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM user_recent WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
+  ]);
+  return privateJson({ success: true, id, deleted: true });
 }
 
 export default {
@@ -1612,7 +1661,8 @@ export default {
       // Visitor accounts: session-cookie routes, never admin-password routes.
       const isAuthRoute = path.startsWith("/api/auth/");
       const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent";
-      const isAdminUsersRoute = path === "/api/admin/users";
+      const isAdminUsersRoute = path === "/api/admin/users" ||
+        /^\/api\/admin\/users\/\d+(?:\/ban)?$/.test(path);
 
       // Announcement admin routes are protected for every method, including
       // GET. The only public announcement route is the active list below.
@@ -1654,8 +1704,11 @@ export default {
       if (isAuthRoute) return handleAuth(request, env, path);
       if (isUserRoute) return handleUserList(request, env, path);
       if (isAdminUsersRoute) {
-        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-        return handleAdminUsers(env);
+        if (path === "/api/admin/users") {
+          if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+          return handleAdminUsers(env);
+        }
+        return handleAdminUserAction(request, env, path);
       }
 
       /* ---------- ADMIN TMDB PROXY (admin only) ---------- */
@@ -2689,16 +2742,18 @@ export default {
           }, 429);
         }
 
+        const reportUser = await currentUser(request, env);
         await env.DB.prepare(
           `INSERT INTO reports
-           (content_type, content_name, problem_type, description, status, ip_hash)
-           VALUES (?, ?, ?, ?, 'Pending', ?)`
+           (content_type, content_name, problem_type, description, status, ip_hash, user_id)
+           VALUES (?, ?, ?, ?, 'Pending', ?, ?)`
         ).bind(
           r.content_type,
           r.content_name,
           r.problem_type,
           r.description,
-          visitor
+          visitor,
+          reportUser && !reportUser.banned ? reportUser.id : null
         ).run();
 
         return json({
@@ -2716,21 +2771,22 @@ export default {
         const typeFilter = url.searchParams.get("content_type");
 
         if (statusFilter && REPORT_STATUSES.includes(statusFilter)) {
-          where.push("status = ?");
+          where.push("r.status = ?");
           values.push(statusFilter);
         }
 
         if (typeFilter && REPORT_CONTENT_TYPES.includes(typeFilter)) {
-          where.push("content_type = ?");
+          where.push("r.content_type = ?");
           values.push(typeFilter);
         }
 
         const result = await env.DB.prepare(
-          `SELECT id, content_type, content_name, problem_type,
-                  description, status, created_at
-           FROM reports
+          `SELECT r.id, r.content_type, r.content_name, r.problem_type,
+                  r.description, r.status, r.created_at, r.user_id,
+                  u.name AS user_name, u.email AS user_email
+           FROM reports r LEFT JOIN users u ON u.id = r.user_id
            ${where.length ? "WHERE " + where.join(" AND ") : ""}
-           ORDER BY created_at DESC, id DESC
+           ORDER BY r.created_at DESC, r.id DESC
            LIMIT 500`
         ).bind(...values).all();
 
@@ -2857,11 +2913,13 @@ export default {
           }, 429);
         }
 
+        const requestUser = await currentUser(request, env);
         await env.DB.prepare(
           `INSERT INTO requests
-           (title, category, year, note, status, ip_hash)
-           VALUES (?, ?, ?, ?, 'Pending', ?)`
-        ).bind(r.title, r.category, r.year, r.note, visitor).run();
+           (title, category, year, note, status, ip_hash, user_id)
+           VALUES (?, ?, ?, ?, 'Pending', ?, ?)`
+        ).bind(r.title, r.category, r.year, r.note, visitor,
+          requestUser && !requestUser.banned ? requestUser.id : null).run();
 
         return json({
           success: true,
@@ -2877,15 +2935,16 @@ export default {
         const statusFilter = url.searchParams.get("status");
 
         if (statusFilter && REQUEST_STATUSES.includes(statusFilter)) {
-          where.push("status = ?");
+          where.push("r.status = ?");
           values.push(statusFilter);
         }
 
         const result = await env.DB.prepare(
-          `SELECT id, title, category, year, note, status, created_at
-           FROM requests
+          `SELECT r.id, r.title, r.category, r.year, r.note, r.status, r.created_at, r.user_id,
+                  u.name AS user_name, u.email AS user_email
+           FROM requests r LEFT JOIN users u ON u.id = r.user_id
            ${where.length ? "WHERE " + where.join(" AND ") : ""}
-           ORDER BY created_at DESC, id DESC
+           ORDER BY r.created_at DESC, r.id DESC
            LIMIT 500`
         ).bind(...values).all();
 
