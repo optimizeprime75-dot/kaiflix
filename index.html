@@ -1305,6 +1305,54 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 .msg-blocked-note{padding:14px;text-align:center;color:#fda4af;font-size:13px;
   font-weight:800;border:1px dashed rgba(244,63,94,.5);border-radius:16px;margin-top:10px}
 
+/* Chat UX: near full-screen thread, swipe-to-reply, quoted replies */
+#profileModal.chat-open{padding:10px}
+#profileModal .profile-box.chat-open{background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.14),rgba(255,255,255,.04)),rgba(8,22,40,.985);width:min(860px,100%);height:min(94dvh,920px);
+  max-height:94dvh;display:flex;flex-direction:column;overflow:hidden;padding:18px}
+#profilePageChat.active{display:flex;flex-direction:column;flex:1;min-height:0}
+#profilePageChat .msg-thread{flex:1;min-height:0;max-height:none;scroll-behavior:smooth;
+  padding:16px 14px}
+.msg-bubble{position:relative;touch-action:pan-y;will-change:transform;
+  animation:msgBubbleIn .32s cubic-bezier(.22,1,.36,1) both}
+.msg-bubble.mine{animation-name:msgBubbleInMine}
+@keyframes msgBubbleIn{from{opacity:0;transform:translate(-14px,10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes msgBubbleInMine{from{opacity:0;transform:translate(14px,10px) scale(.96)}to{opacity:1;transform:none}}
+.msg-bubble.swiping{transition:none;animation:none}
+.msg-bubble.swipe-ready{box-shadow:0 0 0 2px rgba(var(--th-rgb,34,211,238),.75)}
+.msg-bubble .msg-reply-ico{position:absolute;left:-38px;top:50%;transform:translateY(-50%);
+  width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(var(--th-rgb,34,211,238),.22);border:1px solid rgba(var(--th-rgb,34,211,238),.55);
+  font-size:14px;opacity:0;pointer-events:none}
+.msg-bubble.mine .msg-reply-ico{left:auto;right:-38px}
+.msg-quote{display:block;margin-bottom:7px;padding:7px 10px;border-radius:11px;
+  border-left:3px solid rgba(var(--th-rgb,34,211,238),.95);
+  background:rgba(0,0,0,.24);font-size:12.5px;line-height:1.45}
+.msg-quote b{display:block;font-size:11px;letter-spacing:.02em;opacity:.9}
+.msg-quote span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+.msg-reply-bar{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px 12px;
+  border-radius:14px;border:1px solid rgba(var(--th-rgb,34,211,238),.5);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.16),rgba(255,255,255,.04));
+  animation:msgBubbleIn .25s cubic-bezier(.22,1,.36,1) both}
+.msg-reply-bar .rb-main{flex:1;min-width:0}
+.msg-reply-bar .rb-title{display:block;font-size:11.5px;font-weight:900;
+  color:rgba(var(--th-rgb,34,211,238),1)}
+.msg-reply-bar .rb-body{display:block;font-size:13px;color:#dbe9f5;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.msg-reply-bar button{flex:0 0 auto;width:32px;height:32px;border-radius:50%;cursor:pointer;
+  font:inherit;font-weight:900;color:#fff;border:1px solid rgba(255,255,255,.3);
+  background:rgba(255,255,255,.09)}
+.msg-hint{text-align:center;color:#8fa6bf;font-size:11.5px;font-weight:700;margin-top:8px}
+@media(max-width:640px){
+  #profileModal.chat-open{padding:0}
+  #profileModal .profile-box.chat-open{width:100%;height:100dvh;max-height:100dvh;
+    border-radius:0;border:0;padding:14px 12px calc(12px + env(safe-area-inset-bottom))}
+  #profilePageChat .msg-thread{padding:14px 10px;border-radius:16px}
+  .msg-bubble{max-width:84%}
+}
+@media(prefers-reduced-motion:reduce){.msg-bubble,.msg-reply-bar{animation:none}
+  #profilePageChat .msg-thread{scroll-behavior:auto}}
+
+
 .comment-item.kf-highlight{outline:2px solid rgba(var(--th-rgb,34,211,238),.9);
   outline-offset:3px;border-radius:14px}
 @media(max-width:640px){
@@ -1997,10 +2045,15 @@ body.comments-sheet-locked{overflow:hidden}
       </div>
       <div class="msg-thread" id="msgThread"></div>
       <div class="msg-blocked-note hidden" id="msgBlockedNote"></div>
+      <div class="msg-reply-bar hidden" id="msgReplyBar">
+        <span class="rb-main"><span class="rb-title" id="msgReplyTitle">Replying</span><span class="rb-body" id="msgReplyBody"></span></span>
+        <button type="button" id="msgReplyCancel" aria-label="Cancel reply">✕</button>
+      </div>
       <div class="msg-composer" id="msgComposer">
         <textarea id="msgInput" maxlength="1000" rows="1" placeholder="Write a message..." aria-label="Write a message"></textarea>
         <button type="button" class="msg-send" id="msgSendBtn">Send</button>
       </div>
+      <div class="msg-hint">Slide a message to reply ↩️</div>
       <div class="profile-msg" id="msgChatMsg" role="status"></div>
     </div>
 
@@ -6154,6 +6207,10 @@ function showProfilePage(page, back) {
   profileEl("profileHeading").classList.toggle("hidden", page !== "home");
   const box = document.querySelector(".profile-box");
   if (box) box.scrollTop = 0;
+  const modal = profileEl("profileModal");
+  if (modal) modal.classList.toggle("chat-open", page === "chat");
+  if (box) box.classList.toggle("chat-open", page === "chat");
+  if (page !== "chat") clearMsgReply();
   if (page === "delete") {
     profileEl("profileDeleteBox").classList.remove("hidden");
   }
@@ -6187,6 +6244,8 @@ let msgUnreadTotal = 0;
 let msgChatOther = null;
 let msgPollTimer = null;
 let msgSearchSeq = 0;
+let msgReplyTo = null;
+let msgKnownIds = new Set();
 
 function msgEl(id) { return document.getElementById(id); }
 function renderMsgBadge() {
@@ -6290,6 +6349,72 @@ async function searchMsgMembers() {
     }
   }
 }
+
+function clearMsgReply() {
+  msgReplyTo = null;
+  const bar = msgEl("msgReplyBar");
+  if (bar) bar.classList.add("hidden");
+}
+function setMsgReply(m) {
+  if (!m || !m.id) return;
+  msgReplyTo = { id: m.id, body: m.body || "",
+    name: m.mine ? "You" : ((msgChatOther && msgChatOther.name) || "KaiFlix User") };
+  msgEl("msgReplyTitle").textContent = "↩️ Replying to " + msgReplyTo.name;
+  msgEl("msgReplyBody").textContent = msgReplyTo.body;
+  msgEl("msgReplyBar").classList.remove("hidden");
+  msgEl("msgInput").focus();
+}
+function attachMsgSwipe(bubble, m) {
+  const ico = document.createElement("span");
+  ico.className = "msg-reply-ico";
+  ico.textContent = "↩️";
+  bubble.appendChild(ico);
+  let startX = 0, startY = 0, dx = 0, dragging = false, decided = false;
+  bubble.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    startX = event.clientX; startY = event.clientY;
+    dx = 0; dragging = true; decided = false;
+  });
+  bubble.addEventListener("pointermove", event => {
+    if (!dragging) return;
+    const mx = event.clientX - startX, my = event.clientY - startY;
+    if (!decided) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      decided = true;
+      if (Math.abs(my) > Math.abs(mx)) { dragging = false; return; }
+      bubble.classList.add("swiping");
+      try { bubble.setPointerCapture(event.pointerId); } catch (e) {}
+    }
+    dx = Math.max(0, Math.min(mx, 90));
+    bubble.style.transform = "translateX(" + dx + "px)";
+    ico.style.opacity = Math.min(1, dx / 55);
+    bubble.classList.toggle("swipe-ready", dx >= 55);
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    const ready = dx >= 55;
+    bubble.classList.remove("swiping", "swipe-ready");
+    bubble.style.transition = "transform .25s cubic-bezier(.22,1,.36,1)";
+    bubble.style.transform = "";
+    ico.style.opacity = 0;
+    setTimeout(() => { bubble.style.transition = ""; }, 260);
+    if (ready) setMsgReply(m);
+    dx = 0;
+  };
+  bubble.addEventListener("pointerup", end);
+  bubble.addEventListener("pointercancel", end);
+  // Desktop fallback: right-click replies, long-press replies.
+  bubble.addEventListener("contextmenu", event => {
+    event.preventDefault(); setMsgReply(m);
+  });
+  let pressTimer = null;
+  bubble.addEventListener("pointerdown", () => {
+    pressTimer = setTimeout(() => { if (!decided) setMsgReply(m); }, 550);
+  });
+  ["pointerup", "pointercancel", "pointermove"].forEach(t =>
+    bubble.addEventListener(t, () => clearTimeout(pressTimer)));
+}
 function renderMsgThread(messages) {
   const thread = msgEl("msgThread");
   thread.replaceChildren();
@@ -6300,10 +6425,23 @@ function renderMsgThread(messages) {
     thread.appendChild(empty);
     return;
   }
+  const fresh = msgKnownIds.size === 0;
   messages.forEach(m => {
     const bubble = document.createElement("div");
     bubble.className = "msg-bubble" + (m.mine ? " mine" : "");
     bubble.dataset.messageId = m.id;
+    if (!fresh && msgKnownIds.has(m.id)) bubble.style.animation = "none";
+    if (m.reply_to) {
+      const quote = document.createElement("span");
+      quote.className = "msg-quote";
+      const qName = document.createElement("b");
+      qName.textContent = m.reply_to.mine ? "You"
+        : ((msgChatOther && msgChatOther.name) || "KaiFlix User");
+      const qBody = document.createElement("span");
+      qBody.textContent = m.reply_to.body || "";
+      quote.append(qName, qBody);
+      bubble.appendChild(quote);
+    }
     const text = document.createElement("span");
     text.textContent = m.body;
     const meta = document.createElement("span");
@@ -6311,6 +6449,7 @@ function renderMsgThread(messages) {
     meta.textContent = commentTimeAgo(m.created_at) +
       (m.mine ? (m.read_at ? " · Seen" : " · Sent") : "");
     bubble.append(text, meta);
+    attachMsgSwipe(bubble, m);
     if (!m.mine) {
       const report = document.createElement("button");
       report.type = "button";
@@ -6327,7 +6466,10 @@ function renderMsgThread(messages) {
     }
     thread.appendChild(bubble);
   });
-  thread.scrollTop = thread.scrollHeight;
+  msgKnownIds = new Set(messages.map(m => m.id));
+  requestAnimationFrame(() => {
+    thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+  });
 }
 function renderMsgChatState(data) {
   msgChatOther = data.other;
@@ -6353,6 +6495,8 @@ function renderMsgChatState(data) {
     note.classList.add("hidden");
     composer.classList.remove("hidden");
   }
+  if (!composer.classList.contains("hidden")) { /* keep reply */ }
+  else clearMsgReply();
   renderMsgThread(Array.isArray(data.messages) ? data.messages : []);
 }
 async function loadMsgThread(silent) {
@@ -6384,6 +6528,8 @@ function startMsgPolling() {
 }
 async function openMsgChat(other) {
   msgChatOther = other;
+  msgKnownIds = new Set();
+  clearMsgReply();
   profileMsg("msgChatMsg", "");
   msgEl("msgInput").value = "";
   showProfilePage("chat", false);
@@ -6401,8 +6547,11 @@ async function sendMsg() {
   profileMsg("msgChatMsg", "");
   try {
     await authApi("/api/messages/thread/" + msgChatOther.id, {
-      method: "POST", body: JSON.stringify({ body: text }) });
+      method: "POST",
+      body: JSON.stringify({ body: text,
+        reply_to_id: msgReplyTo ? msgReplyTo.id : null }) });
     input.value = "";
+    clearMsgReply();
     await loadMsgThread(true);
   } catch (error) {
     profileMsg("msgChatMsg", error.message || "Could not send message.");
@@ -6474,6 +6623,24 @@ async function reportMsgUser(messageId) {
       blockBtn.disabled = false;
     }
   });
+  const replyCancel = msgEl("msgReplyCancel");
+  if (replyCancel) replyCancel.addEventListener("click", clearMsgReply);
+  if (window.visualViewport) {
+    const fitChat = () => {
+      const modal = msgEl("profileModal");
+      const box = document.querySelector(".profile-box");
+      if (!modal || !box || !modal.classList.contains("chat-open")) return;
+      if (window.innerWidth <= 640) {
+        box.style.height = window.visualViewport.height + "px";
+        const thread = msgEl("msgThread");
+        if (thread) thread.scrollTop = thread.scrollHeight;
+      } else {
+        box.style.height = "";
+      }
+    };
+    window.visualViewport.addEventListener("resize", fitChat);
+    window.visualViewport.addEventListener("scroll", fitChat);
+  }
   const reportBtn = msgEl("msgReportBtn");
   if (reportBtn) reportBtn.addEventListener("click", () => reportMsgUser(null));
 })();

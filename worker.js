@@ -1989,8 +1989,17 @@ function messageRow(r, meId) {
     id: r.id, body: r.body, created_at: r.created_at,
     read_at: r.read_at || null,
     mine: Number(r.sender_id) === Number(meId),
+    reply_to: r.reply_to_id ? {
+      id: r.reply_to_id,
+      body: String(r.reply_body || "").slice(0, 160),
+      mine: Number(r.reply_sender_id) === Number(meId),
+    } : null,
   };
 }
+const MESSAGE_SELECT =
+  `SELECT m.id, m.sender_id, m.body, m.created_at, m.read_at,
+          m.reply_to_id, q.body AS reply_body, q.sender_id AS reply_sender_id
+   FROM messages m LEFT JOIN messages q ON q.id = m.reply_to_id`;
 
 async function handleMessenger(request, env, path, url) {
   const { user, error } = await messengerUser(request, env);
@@ -2092,8 +2101,8 @@ async function handleMessenger(request, env, path, url) {
            WHERE conversation_id = ? AND sender_id <> ? AND read_at IS NULL`
         ).bind(conv.id, me).run();
         const result = await env.DB.prepare(
-          `SELECT id, sender_id, body, created_at, read_at FROM messages
-           WHERE conversation_id = ? ORDER BY id DESC LIMIT 200`
+          MESSAGE_SELECT +
+          ` WHERE m.conversation_id = ? ORDER BY m.id DESC LIMIT 200`
         ).bind(conv.id).all();
         messages = result.results.reverse().map(r => messageRow(r, me));
       }
@@ -2135,14 +2144,28 @@ async function handleMessenger(request, env, path, url) {
       return privateJson({ error: "Too many messages. Please wait a minute." }, 429);
     }
     const conv = await getOrCreateConversation(env, me, otherId);
+    let replyToId = null;
+    if (body.reply_to_id !== undefined && body.reply_to_id !== null) {
+      replyToId = Number(body.reply_to_id);
+      if (!Number.isInteger(replyToId) || replyToId <= 0) {
+        return privateJson({ error: "Invalid reply" }, 400);
+      }
+      const target = await env.DB.prepare(
+        "SELECT id FROM messages WHERE id = ? AND conversation_id = ?"
+      ).bind(replyToId, conv.id).first();
+      if (!target) {
+        return privateJson(
+          { error: "You can only reply to a message in this chat" }, 400);
+      }
+    }
     const inserted = await env.DB.prepare(
-      "INSERT INTO messages (conversation_id, sender_id, body) VALUES (?, ?, ?)"
-    ).bind(conv.id, me, text).run();
+      "INSERT INTO messages (conversation_id, sender_id, body, reply_to_id) VALUES (?, ?, ?, ?)"
+    ).bind(conv.id, me, text, replyToId).run();
     await env.DB.prepare(
       "UPDATE conversations SET last_message_at = datetime('now') WHERE id = ?"
     ).bind(conv.id).run();
     const row = await env.DB.prepare(
-      "SELECT id, sender_id, body, created_at, read_at FROM messages WHERE id = ?"
+      MESSAGE_SELECT + " WHERE m.id = ?"
     ).bind(inserted.meta.last_row_id).first();
     return privateJson(
       { conversation_id: conv.id, message: messageRow(row, me) }, 201);
