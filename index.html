@@ -1153,6 +1153,24 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 }
 @media(prefers-reduced-motion:reduce){.header-quick a{transition:none}}
 </style>
+<style id="stickyHeaderStyles">
+/* Mobile sticky header bar: logo + Upcoming/Watchlist stay pinned at
+   top while scrolling, on a solid glass bar so posters do not show
+   through between the pills. NO backdrop-filter on header itself:
+   that would trap the fixed bottom nav inside the header. */
+@media(max-width:700px){
+  header{position:sticky;top:0;z-index:64;margin:0;
+    padding:calc(8px + env(safe-area-inset-top,0px)) 4% 8px;
+    background:linear-gradient(180deg,rgba(10,24,44,.97),rgba(6,16,30,.94));
+    border:0;border-bottom:1px solid rgba(255,255,255,.12);
+    border-radius:0;box-shadow:0 10px 26px rgba(0,0,0,.42);
+    -webkit-backdrop-filter:none;backdrop-filter:none}
+  .logo{padding:6px 4px;background:none;border:0;box-shadow:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none}
+  .header-quick a{box-shadow:var(--lg-rim),0 6px 16px rgba(0,0,0,.35)}
+  html{scroll-padding-top:76px}
+}
+</style>
 </head>
 
 <body>
