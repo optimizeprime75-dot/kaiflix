@@ -4588,6 +4588,7 @@ async function initGoogleButton() {
     if (!window.google || !window.google.accounts) return;
     window.google.accounts.id.initialize({
       client_id: googleClientIdCache,
+      locale: "en",
       callback: async response => {
         const msg = document.getElementById("authMsg");
         try {
@@ -4603,12 +4604,12 @@ async function initGoogleButton() {
       },
     });
     window.google.accounts.id.renderButton(holder,
-      { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 280 });
+      { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 280, locale: "en" });
     holder.dataset.ready = "1";
   };
   if (window.google && window.google.accounts) { render(); return; }
   const script = document.createElement("script");
-  script.src = "https://accounts.google.com/gsi/client";
+  script.src = "https://accounts.google.com/gsi/client?hl=en";
   script.async = true;
   script.onload = render;
   document.head.appendChild(script);
