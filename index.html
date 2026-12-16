@@ -1368,6 +1368,48 @@ nav a.active{background:rgba(var(--th-rgb,34,211,238),.18);color:#fff}
 .comment-report-form{margin-top:10px;padding:12px;border-radius:12px;
   border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.07)}
 .comment-report-form .comment-input{min-height:44px}
+.comment-spoiler-toggle{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;
+  border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);
+  color:#dbe9f5;font-size:12px;font-weight:700;cursor:pointer}
+.comment-spoiler-toggle input{accent-color:#f59e0b;width:15px;height:15px;cursor:pointer}
+.comment-spoiler-badge{padding:2px 9px;border-radius:999px;font-size:10px;font-weight:900;
+  color:#fde68a;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.55)}
+.comment-spoiler-wrap{position:relative;margin:5px 0 10px}
+.comment-spoiler-wrap .comment-text{margin:0;filter:blur(7px);user-select:none}
+.comment-spoiler-wrap.revealed .comment-text{filter:none;user-select:auto}
+.comment-spoiler-reveal{position:absolute;inset:0;width:100%;border:0;border-radius:10px;
+  background:rgba(0,0,0,.18);color:#fde68a;font:inherit;font-size:13px;font-weight:900;
+  cursor:pointer;text-shadow:0 1px 8px #000}
+.comment-spoiler-wrap.revealed .comment-spoiler-reveal{display:none}
+.comment-report-types{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.comments-open-row{margin:26px 0 8px;display:flex}
+.comments-open-btn{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;
+  border-radius:999px;border:1px solid rgba(var(--th-rgb,34,211,238),.5);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.20),rgba(255,255,255,.04));
+  color:#fff;font:inherit;font-size:15px;font-weight:900;cursor:pointer;
+  box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.comments-open-btn:hover{border-color:rgba(var(--th-rgb,34,211,238),.85)}
+.comments-open-count{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:900;color:#fff;
+  background:rgba(var(--th-rgb,34,211,238),.30);border:1px solid rgba(var(--th-rgb,34,211,238),.55)}
+.comments-sheet-overlay{position:fixed;inset:0;z-index:1200;background:rgba(2,6,14,.72);
+  display:none}
+.comments-sheet-overlay.open{display:block}
+.comments-sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(680px,94vw);max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;border-radius:24px;background:#0a1424;
+  border:1px solid rgba(var(--th-rgb,34,211,238),.40);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.comments-sheet .comments-section{margin:0;border:0;border-radius:24px;box-shadow:none}
+.comments-close-btn{margin-left:auto;width:36px;height:36px;border-radius:50%;flex:0 0 auto;
+  border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:#fff;
+  font-size:16px;font-weight:900;cursor:pointer}
+body.comments-sheet-locked{overflow:hidden}
+@media(max-width:700px){
+  .comments-sheet{left:0;right:0;top:auto;bottom:0;transform:none;width:100%;
+    max-height:90dvh;border-radius:24px 24px 0 0}
+  .comments-sheet .comments-section{border-radius:24px 24px 0 0;
+    padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  .comments-open-btn{width:100%;justify-content:center}
+}
 .comments-empty{padding:22px;text-align:center;color:var(--muted);font-size:13px;line-height:1.7;
   border:1px dashed rgba(255,255,255,.16);border-radius:16px}
 @media(max-width:700px){.comments-section{padding:16px 14px}.comment-avatar{width:32px;height:32px;font-size:13px}}
@@ -3811,6 +3853,7 @@ function commentAvatar(name) {
   return el;
 }
 function commentComposer(placeholder, onSubmit, submitLabel) {
+  // onSubmit(text, isSpoiler)
   const wrap = document.createElement("div");
   wrap.className = "comment-composer";
   const user = commentsAccount();
@@ -3828,6 +3871,12 @@ function commentComposer(placeholder, onSubmit, submitLabel) {
   count.className = "comment-char";
   count.textContent = "0 / 1000";
   input.addEventListener("input", () => { count.textContent = input.value.length + " / 1000"; });
+  const spoilerLabel = document.createElement("label");
+  spoilerLabel.className = "comment-spoiler-toggle";
+  const spoilerBox = document.createElement("input");
+  spoilerBox.type = "checkbox";
+  spoilerBox.className = "comment-spoiler-check";
+  spoilerLabel.append(spoilerBox, document.createTextNode("⚠️ Spoiler"));
   const msg = document.createElement("span");
   msg.className = "comment-msg";
   msg.setAttribute("role", "status");
@@ -3840,13 +3889,13 @@ function commentComposer(placeholder, onSubmit, submitLabel) {
     if (!text) { msg.textContent = "Write something first."; return; }
     btn.disabled = true; msg.textContent = ""; msg.classList.remove("ok");
     try {
-      await onSubmit(text);
-      input.value = ""; count.textContent = "0 / 1000";
+      await onSubmit(text, spoilerBox.checked);
+      input.value = ""; count.textContent = "0 / 1000"; spoilerBox.checked = false;
     } catch (error) {
       msg.textContent = error && error.message ? error.message : "Could not post. Try again.";
     } finally { btn.disabled = false; }
   });
-  bar.append(count, msg, btn);
+  bar.append(count, spoilerLabel, msg, btn);
   main.append(input, bar);
   wrap.appendChild(main);
   return wrap;
@@ -3870,9 +3919,27 @@ function makeCommentItem(comment, isReply) {
   time.className = "comment-time";
   time.textContent = commentTimeAgo(comment.created_at);
   meta.append(author, time);
+  if (comment.blurred || comment.is_spoiler) {
+    const badge = document.createElement("span");
+    badge.className = "comment-spoiler-badge";
+    badge.textContent = "⚠️ SPOILER";
+    meta.appendChild(badge);
+  }
   const text = document.createElement("p");
   text.className = "comment-text";
   text.textContent = comment.body || "";
+  let textNode = text;
+  if (comment.blurred) {
+    const swrap = document.createElement("div");
+    swrap.className = "comment-spoiler-wrap";
+    const reveal = document.createElement("button");
+    reveal.type = "button";
+    reveal.className = "comment-spoiler-reveal";
+    reveal.textContent = "⚠️ Spoiler — tap to reveal";
+    reveal.addEventListener("click", () => swrap.classList.add("revealed"));
+    swrap.append(text, reveal);
+    textNode = swrap;
+  }
   const actions = document.createElement("div");
   actions.className = "comment-actions";
   const user = commentsAccount();
@@ -3915,9 +3982,9 @@ function makeCommentItem(comment, isReply) {
     replyBtn.addEventListener("click", () => {
       if (!commentsAccount()) { openAuth(); return; }
       if (wrap.querySelector(".comment-reply-form")) return;
-      const form = commentComposer("Write a reply...", async (body) => {
+      const form = commentComposer("Write a reply...", async (body, isSpoiler) => {
         const data = await commentApi("/api/titles/" + commentsTitleId + "/comments",
-          { method: "POST", body: JSON.stringify({ body, parent_id: comment.id }) });
+          { method: "POST", body: JSON.stringify({ body, parent_id: comment.id, is_spoiler: !!isSpoiler }) });
         comment.replies = comment.replies || [];
         comment.replies.push(data.comment);
         renderCommentsList();
@@ -3957,6 +4024,21 @@ function makeCommentItem(comment, isReply) {
       if (wrap.querySelector(".comment-report-form")) return;
       const form = document.createElement("div");
       form.className = "comment-report-form";
+      const types = document.createElement("div");
+      types.className = "comment-report-types";
+      const typeRadios = [["spoiler", "⚠️ Spoiler"], ["other", "🚩 Other"]].map(([value, label]) => {
+        const lab = document.createElement("label");
+        lab.className = "comment-spoiler-toggle";
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "reportType" + comment.id;
+        radio.value = value;
+        radio.className = "comment-report-type";
+        if (value === "other") radio.checked = true;
+        lab.append(radio, document.createTextNode(label));
+        types.appendChild(lab);
+        return radio;
+      });
       const input = document.createElement("textarea");
       input.className = "comment-input";
       input.maxLength = 300;
@@ -3973,12 +4055,17 @@ function makeCommentItem(comment, isReply) {
       send.addEventListener("click", async () => {
         send.disabled = true;
         try {
-          await commentApi("/api/comments/" + comment.id + "/report",
-            { method: "POST", body: JSON.stringify({ reason: input.value.trim() }) });
+          const chosen = typeRadios.find(r => r.checked);
+          const data = await commentApi("/api/comments/" + comment.id + "/report",
+            { method: "POST", body: JSON.stringify({ reason: input.value.trim(),
+              reason_type: chosen ? chosen.value : "other" }) });
+          if (data && data.blurred) comment.blurred = true;
           form.replaceChildren();
           const done = document.createElement("p");
           done.className = "comment-msg ok";
-          done.textContent = "✅ Report sent. Admin will check it.";
+          done.textContent = comment.blurred
+            ? "✅ Report sent. This comment is now hidden as a spoiler."
+            : "✅ Report sent. Admin will check it.";
           form.appendChild(done);
         } catch (error) {
           msg.textContent = error && error.message ? error.message : "Could not send report.";
@@ -3986,14 +4073,14 @@ function makeCommentItem(comment, isReply) {
         }
       });
       bar.append(msg, send);
-      form.append(input, bar);
+      form.append(types, input, bar);
       wrap.appendChild(form);
       input.focus();
     });
     actions.appendChild(report);
   }
 
-  wrap.append(meta, text, actions);
+  wrap.append(meta, textNode, actions);
   if (!isReply && comment.replies && comment.replies.length) {
     const replies = document.createElement("div");
     replies.className = "comment-replies";
@@ -4010,6 +4097,8 @@ function renderCommentsList() {
   if (!list) return;
   const total = commentsData.reduce((n, c) => n + 1 + (c.replies ? c.replies.length : 0), 0);
   if (countEl) countEl.textContent = total + (total === 1 ? " comment" : " comments");
+  const openCount = document.getElementById("commentsOpenCount");
+  if (openCount) openCount.textContent = String(total);
   list.replaceChildren();
   if (!commentsData.length) {
     const empty = document.createElement("div");
@@ -4026,9 +4115,9 @@ function renderCommentsAuth() {
   if (!holder) return;
   holder.replaceChildren();
   if (commentsAccount()) {
-    holder.appendChild(commentComposer("Share your thoughts about this title...", async (body) => {
+    holder.appendChild(commentComposer("Share your thoughts about this title...", async (body, isSpoiler) => {
       const data = await commentApi("/api/titles/" + commentsTitleId + "/comments",
-        { method: "POST", body: JSON.stringify({ body }) });
+        { method: "POST", body: JSON.stringify({ body, is_spoiler: !!isSpoiler }) });
       commentsData.unshift(data.comment);
       renderCommentsList();
     }));
@@ -4052,6 +4141,36 @@ window.__kfRefreshCommentsAuth = renderCommentsAuth;
 async function appendComments(t) {
   commentsTitleId = t.id;
   commentsData = [];
+  const oldSheet = document.getElementById("commentsSheetOverlay");
+  if (oldSheet) oldSheet.remove();
+  document.body.classList.remove("comments-sheet-locked");
+
+  // Compact button on the detail page (keeps the page short).
+  const row = document.createElement("div");
+  row.className = "comments-open-row";
+  const openBtn = document.createElement("button");
+  openBtn.type = "button";
+  openBtn.className = "comments-open-btn";
+  openBtn.id = "commentsOpenBtn";
+  const openLabel = document.createElement("span");
+  openLabel.textContent = "💬 Comments";
+  const openCount = document.createElement("span");
+  openCount.className = "comments-open-count";
+  openCount.id = "commentsOpenCount";
+  openCount.textContent = "…";
+  openBtn.append(openLabel, openCount);
+  row.appendChild(openBtn);
+  detailContent.appendChild(row);
+
+  // Facebook-like sheet: bottom sheet on mobile, modal on desktop.
+  const overlay = document.createElement("div");
+  overlay.className = "comments-sheet-overlay";
+  overlay.id = "commentsSheetOverlay";
+  const sheet = document.createElement("div");
+  sheet.className = "comments-sheet";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", "Comments");
   const section = document.createElement("section");
   section.className = "comments-section";
   section.id = "commentsSection";
@@ -4063,25 +4182,55 @@ async function appendComments(t) {
   count.className = "comments-count";
   count.id = "commentsCount";
   count.textContent = "Loading...";
-  head.append(heading, count);
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "comments-close-btn";
+  closeBtn.id = "commentsCloseBtn";
+  closeBtn.textContent = "✕";
+  closeBtn.setAttribute("aria-label", "Close comments");
+  head.append(heading, count, closeBtn);
   const note = document.createElement("p");
   note.className = "comments-note";
-  note.textContent = "Be kind. Bad comments can be reported and removed by admin.";
+  note.textContent = "Be kind. Mark spoilers with the ⚠️ Spoiler tick. Bad comments can be reported and removed by admin.";
   const composer = document.createElement("div");
   composer.id = "commentsComposer";
   const list = document.createElement("div");
   list.className = "comment-list";
   list.id = "commentsList";
   section.append(head, note, composer, list);
-  detailContent.appendChild(section);
+  sheet.appendChild(section);
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+
+  function openSheet() {
+    overlay.classList.add("open");
+    document.body.classList.add("comments-sheet-locked");
+    sheet.scrollTop = 0;
+    closeBtn.focus();
+  }
+  function closeSheet() {
+    overlay.classList.remove("open");
+    document.body.classList.remove("comments-sheet-locked");
+    openBtn.focus();
+  }
+  openBtn.addEventListener("click", openSheet);
+  closeBtn.addEventListener("click", closeSheet);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) closeSheet();
+  });
+  overlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeSheet();
+  });
+
   renderCommentsAuth();
   try {
     const data = await commentApi("/api/titles/" + encodeURIComponent(t.id) + "/comments");
-    if (commentsTitleId !== t.id || !section.isConnected) return;
+    if (commentsTitleId !== t.id || !row.isConnected) return;
     commentsData = Array.isArray(data.comments) ? data.comments : [];
     renderCommentsList();
   } catch (error) {
     if (count) count.textContent = "";
+    if (openCount) openCount.textContent = "0";
     list.replaceChildren();
     const empty = document.createElement("div");
     empty.className = "comments-empty";

@@ -1641,6 +1641,8 @@ function commentRow(r, viewerId) {
   return {
     id: r.id, title_id: r.title_id, parent_id: r.parent_id || null,
     body: r.body, created_at: r.created_at,
+    is_spoiler: Boolean(r.is_spoiler),
+    blurred: Boolean(r.is_spoiler) || (r.pending_spoiler_reports || 0) > 0,
     author: { id: r.user_id, name: r.author_name || "KaiFlix User" },
     mine: viewerId !== null && Number(r.user_id) === Number(viewerId),
     reactions: { heart: r.heart_count || 0, like: r.like_count || 0, laugh: r.laugh_count || 0 },
@@ -1650,7 +1652,9 @@ function commentRow(r, viewerId) {
 }
 
 const COMMENT_SELECT = `
-  SELECT c.id, c.title_id, c.parent_id, c.body, c.created_at, c.user_id,
+  SELECT c.id, c.title_id, c.parent_id, c.body, c.created_at, c.user_id, c.is_spoiler,
+         (SELECT COUNT(*) FROM comment_reports sr WHERE sr.comment_id = c.id
+            AND sr.status = 'Pending' AND sr.reason_type = 'spoiler') AS pending_spoiler_reports,
          u.name AS author_name,
          (SELECT COUNT(*) FROM comment_reactions x WHERE x.comment_id = c.id AND x.reaction = 'heart') AS heart_count,
          (SELECT COUNT(*) FROM comment_reactions x WHERE x.comment_id = c.id AND x.reaction = 'like') AS like_count,
@@ -1710,9 +1714,10 @@ async function handleTitleComments(request, env, titleId) {
   if (recent && recent.c >= 5) {
     return privateJson({ error: "Too many comments. Please wait a minute." }, 429);
   }
+  const isSpoiler = body.is_spoiler === true ? 1 : 0;
   const inserted = await env.DB.prepare(
-    "INSERT INTO comments (title_id, user_id, parent_id, body) VALUES (?, ?, ?, ?)"
-  ).bind(titleId, user.id, parentId, text).run();
+    "INSERT INTO comments (title_id, user_id, parent_id, body, is_spoiler) VALUES (?, ?, ?, ?, ?)"
+  ).bind(titleId, user.id, parentId, text, isSpoiler).run();
   const row = await env.DB.prepare(COMMENT_SELECT + " WHERE c.id = ?")
     .bind(user.id, inserted.meta.last_row_id).first();
   return privateJson({ comment: Object.assign(commentRow(row, user.id), { replies: [] }) }, 201);
@@ -1773,6 +1778,10 @@ async function handleCommentAction(request, env, path) {
     return privateJson({ error: "You cannot report your own comment" }, 400);
   }
   const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  const reasonType = body.reason_type === undefined ? "other" : body.reason_type;
+  if (reasonType !== "spoiler" && reasonType !== "other") {
+    return privateJson({ error: "Unknown report reason" }, 400);
+  }
   if (reason.length > COMMENT_REPORT_REASON_MAX) {
     return privateJson({ error: "Reason is too long" }, 400);
   }
@@ -1781,9 +1790,10 @@ async function handleCommentAction(request, env, path) {
   ).bind(id, user.id).first();
   if (existing) return privateJson({ error: "You already reported this comment" }, 409);
   const inserted = await env.DB.prepare(
-    "INSERT INTO comment_reports (comment_id, reporter_id, reason) VALUES (?, ?, ?)"
-  ).bind(id, user.id, reason || null).run();
-  return privateJson({ success: true, report_id: inserted.meta.last_row_id }, 201);
+    "INSERT INTO comment_reports (comment_id, reporter_id, reason, reason_type) VALUES (?, ?, ?, ?)"
+  ).bind(id, user.id, reason || null, reasonType).run();
+  return privateJson({ success: true, report_id: inserted.meta.last_row_id,
+    blurred: reasonType === "spoiler" }, 201);
 }
 
 async function deleteCommentCascade(env, id) {
@@ -1805,9 +1815,9 @@ async function handleAdminComments(request, env, path) {
   if (path === "/api/admin/comments") {
     if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
     const reports = await env.DB.prepare(
-      `SELECT r.id AS report_id, r.reason, r.status, r.created_at AS reported_at,
+      `SELECT r.id AS report_id, r.reason, r.reason_type, r.status, r.created_at AS reported_at,
               r.reporter_id, ru.name AS reporter_name, ru.email AS reporter_email,
-              c.id AS comment_id, c.body, c.title_id, c.parent_id, c.created_at,
+              c.id AS comment_id, c.body, c.is_spoiler, c.title_id, c.parent_id, c.created_at,
               c.user_id AS author_id, au.name AS author_name, au.email AS author_email,
               au.banned AS author_banned, t.title AS title_name
        FROM comment_reports r
@@ -1817,7 +1827,7 @@ async function handleAdminComments(request, env, path) {
        LEFT JOIN titles t ON t.id = c.title_id
        WHERE r.status = 'Pending' ORDER BY r.id DESC LIMIT 500`).all();
     const recent = await env.DB.prepare(
-      `SELECT c.id AS comment_id, c.body, c.title_id, c.parent_id, c.created_at,
+      `SELECT c.id AS comment_id, c.body, c.is_spoiler, c.title_id, c.parent_id, c.created_at,
               c.user_id AS author_id, au.name AS author_name, au.email AS author_email,
               au.banned AS author_banned, t.title AS title_name,
               (SELECT COUNT(*) FROM comment_reports r WHERE r.comment_id = c.id AND r.status = 'Pending') AS pending_reports
@@ -1825,7 +1835,8 @@ async function handleAdminComments(request, env, path) {
        LEFT JOIN titles t ON t.id = c.title_id
        ORDER BY c.id DESC LIMIT 100`).all();
     const shape = r => ({
-      comment_id: r.comment_id, body: r.body, title_id: r.title_id,
+      comment_id: r.comment_id, body: r.body, is_spoiler: Boolean(r.is_spoiler),
+      title_id: r.title_id,
       title_name: r.title_name || ("Title #" + r.title_id),
       parent_id: r.parent_id || null, created_at: r.created_at,
       author: { id: r.author_id, name: r.author_name || "KaiFlix User",
@@ -1833,7 +1844,8 @@ async function handleAdminComments(request, env, path) {
     });
     return privateJson({
       reports: reports.results.map(r => Object.assign(shape(r), {
-        report_id: r.report_id, reason: r.reason || "", reported_at: r.reported_at,
+        report_id: r.report_id, reason: r.reason || "",
+        reason_type: r.reason_type || "other", reported_at: r.reported_at,
         reporter: { id: r.reporter_id, name: r.reporter_name || "KaiFlix User",
                     email: r.reporter_email },
       })),

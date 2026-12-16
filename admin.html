@@ -3500,6 +3500,14 @@ $("backfillStart").addEventListener("click",async()=>{
 .comment-card .meta{opacity:.85;font-size:13px;line-height:1.6;word-break:break-word}
 .comment-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .comment-actions button,.comment-actions a{flex:1;min-width:120px;text-align:center}
+.spoiler-badge{padding:2px 9px;border-radius:999px;font-size:11px;font-weight:900;color:#fde68a;
+  background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.55)}
+.comment-spoiler-wrap{position:relative;margin:8px 0}
+.comment-spoiler-wrap .comment-text{margin:0;filter:blur(7px);user-select:none}
+.comment-spoiler-wrap.revealed .comment-text{filter:none;user-select:auto}
+.comment-spoiler-reveal{position:absolute;inset:0;width:100%;border:0;border-radius:10px;
+  background:rgba(0,0,0,.18);color:#fde68a;font:inherit;font-size:13px;font-weight:900;cursor:pointer}
+.comment-spoiler-wrap.revealed .comment-spoiler-reveal{display:none}
 </style>
 
 <script>
@@ -3515,14 +3523,19 @@ $("backfillStart").addEventListener("click",async()=>{
   }
   function msg(t,cls){var el=document.getElementById("commentsMessage");if(el){el.textContent=t;el.className="message hint "+(cls||"");}}
   function card(c,extra){
+    var shielded=!!extra||!!c.is_spoiler;
+    var bodyHtml='<p class="comment-text">'+esc(c.body)+'</p>';
+    if(shielded)bodyHtml='<div class="comment-spoiler-wrap">'+bodyHtml
+      +'<button type="button" class="comment-spoiler-reveal" data-cact="reveal">⚠️ Hidden — tap to reveal</button></div>';
     return '<article class="comment-card'+(extra?" reported":"")+'" data-comment-id="'+c.comment_id+'">'
       +'<div class="user-head"><div class="user-name">💬 '+esc(c.author.name)+'</div>'
       +(c.author.banned?'<span class="banned-badge">🚫 Banned</span>':"")
+      +(c.is_spoiler?'<span class="spoiler-badge">⚠️ Spoiler</span>':"")
       +(c.pending_reports?'<span class="banned-badge">🚩 '+Number(c.pending_reports)+' report(s)</span>':"")
       +'</div>'
       +'<p class="meta">'+esc(c.author.email)+' · on <b>'+esc(c.title_name)+'</b>'
       +(c.parent_id?" · reply":"")+' · '+esc(String(c.created_at||"").slice(0,16).replace("T"," "))+'</p>'
-      +'<p class="comment-text">'+esc(c.body)+'</p>'
+      +bodyHtml
       +(extra||"")
       +'<div class="comment-actions">'
       +'<button type="button" class="danger" data-cact="delete-comment" data-id="'+c.comment_id+'">🗑️ Delete Comment</button>'
@@ -3535,6 +3548,7 @@ $("backfillStart").addEventListener("click",async()=>{
     if(rbox){
       rbox.innerHTML=reports.length?reports.map(function(r){
         var extra='<p class="meta">🚩 Reported by <b>'+esc(r.reporter.name)+'</b> ('+esc(r.reporter.email)+')'
+          +(r.reason_type==="spoiler"?' · <span class="spoiler-badge">⚠️ Spoiler report</span>':"")
           +(r.reason?' · Reason: '+esc(r.reason):"")+'</p>'
           +'<div class="comment-actions"><button type="button" class="secondary" data-cact="dismiss" data-id="'+r.report_id+'">✅ Dismiss Report</button></div>';
         return card(r,extra);
@@ -3561,8 +3575,13 @@ $("backfillStart").addEventListener("click",async()=>{
   if(panel)panel.addEventListener("click",function(e){
     var btn=e.target.closest?e.target.closest("button[data-cact]"):null;
     if(!btn)return;
-    var id=Number(btn.getAttribute("data-id"));
     var act=btn.getAttribute("data-cact");
+    if(act==="reveal"){
+      var wrap=btn.closest?btn.closest(".comment-spoiler-wrap"):null;
+      if(wrap)wrap.classList.add("revealed");
+      return;
+    }
+    var id=Number(btn.getAttribute("data-id"));
     if(act==="delete-comment"&&!confirm("Delete this comment? Its replies will also be deleted."))return;
     btn.disabled=true;
     var call=act==="dismiss"
