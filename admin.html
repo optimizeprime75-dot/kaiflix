@@ -357,6 +357,43 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   .view-enter,.toast,.login-card,.stat-pop{animation:none!important}
 }
 
+
+/* ===== ADMIN TIDY 2026-12-16 (preview) =====
+   Layout only: grouped nav, own Add view, cards, spacing.
+   Colours (red/black), ids, endpoints and logic unchanged. */
+.sidebar{overflow-y:auto;overscroll-behavior:contain}
+.side-nav{gap:3px}
+.nav-group{margin:16px 10px 5px;color:#8a7f7d;font-size:10.5px;font-weight:900;letter-spacing:2px;text-transform:uppercase}
+.nav-group:first-of-type{margin-top:2px}
+.side-nav a{padding:10px 13px}
+.side-logout{margin-top:18px}
+.container{padding-top:22px}
+.panel{margin:0 0 18px}
+.panel>h2{display:flex;align-items:center;gap:10px}
+.panel>h3{margin:26px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+.page-head{margin-bottom:18px;padding:20px 22px;border:1px solid var(--line);border-radius:24px;background:var(--panel-bg);box-shadow:var(--shadow)}
+.page-head p{margin:0}
+.dash-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.dash-actions .btn-link{text-align:center;padding:14px 8px}
+.stat-grid{grid-template-columns:repeat(4,1fr)}
+.card,.season-card{margin:10px 0}
+.actions{gap:8px}
+.grid{gap:0 14px}
+.topbar{position:sticky;top:0}
+.tidy-view-title{flex:1;min-width:0;text-align:center;color:var(--gold-light);font-size:13px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:901px){.tidy-view-title{display:none}}
+@media(max-width:900px){
+  .container{padding-top:14px}
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .dash-actions{grid-template-columns:1fr 1fr}
+  .panel{margin-bottom:14px}
+  .bottom-nav a{font-size:10px}
+}
+@media(max-width:520px){
+  .page-head{padding:16px;border-radius:18px}
+  .dash-actions{grid-template-columns:1fr 1fr}
+  .actions button{min-width:0}
+}
 </style>
 </head>
 <body class="admin-locked">
@@ -375,17 +412,21 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <aside class="sidebar" id="sidebar" hidden aria-label="Admin navigation">
 <div class="side-brand">Kai<span>Flix</span> ✦<small>ADMIN</small></div>
 <nav class="side-nav" aria-label="Admin sections">
+<div class="nav-group">Overview</div>
 <a href="#dashboardPanel" class="active">✦ Dashboard</a>
+<div class="nav-group">Catalog</div>
 <a href="#addPanel">➕ Add Title</a>
 <a href="#catalogPanel">📚 Manage Catalog</a>
 <a href="#genresPanel">🏷️ Genres</a>
 <a href="#categoriesPanel">🗂️ Categories</a>
-<a href="#reportsPanel">🚩 Reports</a>
+<a href="#backfillPanel">🧩 Metadata Backfill</a>
+<div class="nav-group">Community</div>
 <a href="#requestsPanel">✦ Requests</a>
-<a href="#usersPanel">👤 Users</a>
+<a href="#reportsPanel">🚩 Reports</a>
 <a href="#commentsPanel">💬 Comments</a>
 <a href="#messagesPanel">✉️ Messages</a>
-<a href="#backfillPanel">🧩 Metadata Backfill</a>
+<a href="#usersPanel">👤 Users</a>
+<div class="nav-group">Site</div>
 <a href="#announcementsPanel">📣 Announcements</a>
 <button id="logoutBtn" type="button" class="secondary side-logout">🚪 Logout</button>
 </nav>
@@ -395,6 +436,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <header class="topbar" id="topbar" hidden>
 <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
 <div class="brand">Kai<span>Flix</span> ✦<small>ADMIN</small></div>
+<div class="tidy-view-title" id="tidyViewTitle">Dashboard</div>
 <nav class="topnav" aria-label="Admin sections">
 <a href="#addPanel">➕ Add</a>
 <a href="#catalogPanel">📚 Catalog</a>
@@ -455,7 +497,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 </div>
 </section>
 
-<section class="panel" id="addPanel" data-view="home">
+<section class="panel" id="addPanel" data-view="add">
 <h2>➕ Add New Title</h2>
 <form id="addForm">
 <div class="form-group-title">Basics</div>
@@ -899,7 +941,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#addPanel"><span class="bn-ico">➕</span>Add</a>
 <a href="#catalogPanel"><span class="bn-ico">📚</span>Catalog</a>
 <a href="#requestsPanel"><span class="bn-ico">✦</span>Requests</a>
-<a href="#reportsPanel"><span class="bn-ico">🚩</span>Reports</a>
+<a href="#morePanel" id="bottomMore"><span class="bn-ico">☰</span>More</a>
 </nav>
 <script>
 const $=id=>document.getElementById(id);
@@ -3064,6 +3106,10 @@ $("backfillStart").addEventListener("click",async()=>{
     document.body.classList.toggle("drawer-open");
   });
   if(backdrop)backdrop.addEventListener("click",closeDrawer);
+  var bottomMore=document.getElementById("bottomMore");
+  if(bottomMore)bottomMore.addEventListener("click",function(e){
+    e.preventDefault();document.body.classList.add("drawer-open");
+  });
   /* ---- Section views: one page per section ----
      View map (groups of panels). edit/series/episode panels are catalog
      sub-flows: the original JS shows/hides them with the `hidden`
@@ -3071,12 +3117,12 @@ $("backfillStart").addEventListener("click",async()=>{
      .view-hidden class, so it never fights the original JS and never
      clears catalog state when switching away and back. */
   var PANEL_VIEW={
-    dashboardPanel:"home",loginPanel:"home",addPanel:"home",
+    dashboardPanel:"home",loginPanel:"home",addPanel:"add",
     catalogPanel:"catalog",editPanel:"catalog",seriesPanel:"catalog",episodePanel:"catalog",
     genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports",
     requestsPanel:"requests",usersPanel:"users",commentsPanel:"comments",messagesPanel:"messages",backfillPanel:"backfill",announcementsPanel:"announcements"
   };
-  var VIEW_HASH={home:"dashboardPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",comments:"commentsPanel",messages:"messagesPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
+  var VIEW_HASH={home:"dashboardPanel",add:"addPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",comments:"commentsPanel",messages:"messagesPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
   var currentView="home";
   function setActiveNav(view){
     document.querySelectorAll(".side-nav a,.topnav a").forEach(function(x){
@@ -3092,6 +3138,12 @@ $("backfillStart").addEventListener("click",async()=>{
       el.classList.toggle("view-hidden",el.getAttribute("data-view")!==view);
     });
     setActiveNav(view);
+    var vt=document.getElementById("tidyViewTitle");
+    if(vt)vt.textContent={home:"Dashboard",add:"Add Title",catalog:"Catalog",genres:"Genres",categories:"Categories",reports:"Reports",requests:"Requests",users:"Users",comments:"Comments",messages:"Messages",backfill:"Backfill",announcements:"Announcements"}[view]||"Admin";
+    document.querySelectorAll(".bottom-nav a").forEach(function(x){
+      var id=(x.getAttribute("href")||"").replace("#","");
+      x.classList.toggle("active",PANEL_VIEW[id]===view&&VIEW_HASH[view]===id);
+    });
     if(!opts.keepHash){
       try{history.replaceState(null,"","#"+VIEW_HASH[view]);}catch(e){}
     }
