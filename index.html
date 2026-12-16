@@ -1150,6 +1150,75 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
 
 @media (max-width:640px){nav a{padding:7px 0 6px;font-size:9px}nav a .nav-ico{width:17px;height:17px}.auth-avatar{width:17px;height:17px;font-size:10px}}
 </style>
+<style id="profileStyles">
+/* Profile management: liquid glass, theme-aware, no new backdrop-blur
+   (the shared .report-modal blur is the only one). */
+#profileModal{-webkit-backdrop-filter:none;backdrop-filter:none}
+#profileModal .profile-box{width:min(640px,100%);-webkit-backdrop-filter:none;backdrop-filter:none;
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.14),rgba(255,255,255,.04)),rgba(8,22,40,.94)}
+.profile-head{display:flex;gap:16px;align-items:center;padding:6px 2px 14px}
+.profile-avatar{width:72px;height:72px;flex:0 0 auto;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;background:var(--accent-grad);color:#fff;
+  font-size:32px;font-weight:900;box-shadow:0 14px 34px rgba(0,0,0,.45),
+  0 0 0 2px rgba(var(--th-rgb,34,211,238),.55)}
+.profile-head h3{margin:0;font-size:24px;line-height:1.15;word-break:break-word}
+.profile-email{color:#9fb4cc;font-size:14px;word-break:break-all;margin-top:3px}
+.profile-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.profile-chip{padding:4px 11px;border-radius:999px;font-size:12px;font-weight:800;color:#e2f0ff;
+  border:1px solid rgba(var(--th-rgb,34,211,238),.5);
+  background:rgba(var(--th-rgb,34,211,238),.14)}
+.profile-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 16px}
+.profile-stat{padding:12px 6px;text-align:center;border-radius:16px;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.055)}
+.profile-stat b{display:block;font-size:20px;color:#fff}
+.profile-stat span{font-size:11px;font-weight:800;letter-spacing:.04em;color:#9fb4cc;
+  text-transform:uppercase}
+.profile-section{margin:18px 0 0;padding-top:16px;border-top:1px solid rgba(255,255,255,.12)}
+.profile-section>h4{margin:0 0 4px;font-size:16px}
+.profile-section>p{margin:0 0 10px;color:#9fb4cc;font-size:13px;line-height:1.55}
+.profile-tabs{display:flex;gap:8px;margin:2px 0 12px}
+.profile-tabs button{flex:1;padding:10px;border-radius:999px;cursor:pointer;font:inherit;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);
+  color:#dbe9f5;font-weight:800}
+.profile-tabs button.active{background:var(--accent-grad);color:#fff;border-color:transparent}
+.profile-list{display:grid;gap:8px;max-height:340px;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:2px}
+.profile-item{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:#fff;
+  padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.15);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.10),rgba(255,255,255,.035))}
+.profile-item:hover{border-color:rgba(var(--th-rgb,34,211,238),.6)}
+.profile-item .pi-top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.profile-item .pi-title{font-weight:900;font-size:14px}
+.profile-item .pi-time{color:#8fa6bf;font-size:12px;font-weight:700}
+.profile-item .pi-body{margin-top:5px;color:#dbe9f5;font-size:14px;line-height:1.5;
+  word-break:break-word}
+.profile-item .pi-sub{margin-top:6px;color:#8fa6bf;font-size:12px;font-weight:700}
+.profile-empty{padding:20px;text-align:center;color:#9fb4cc;font-size:13px;line-height:1.6;
+  border:1px dashed rgba(255,255,255,.18);border-radius:16px}
+.profile-msg{font-size:13px;font-weight:700;min-height:18px;margin-top:8px;color:#fda4af}
+.profile-msg.ok{color:#6ee7b7}
+.profile-row{display:flex;gap:8px;align-items:stretch}
+.profile-row input{flex:1;min-width:0}
+.profile-btn{padding:12px 18px;border-radius:14px;border:0;cursor:pointer;font:inherit;
+  font-weight:900;color:#fff;background:var(--accent-grad);white-space:nowrap}
+.profile-btn:disabled{opacity:.55;cursor:default}
+.profile-btn.ghost{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25)}
+.profile-btn.danger{background:linear-gradient(135deg,#e11d48,#881337)}
+.profile-danger{border:1px solid rgba(244,63,94,.45);border-radius:18px;padding:14px;
+  background:rgba(244,63,94,.07)}
+.profile-danger h4{margin:0 0 4px;color:#fda4af;font-size:16px}
+.profile-danger p{margin:0 0 10px;color:#cbd5e1;font-size:13px;line-height:1.55}
+.comment-item.kf-highlight{outline:2px solid rgba(var(--th-rgb,34,211,238),.9);
+  outline-offset:3px;border-radius:14px}
+@media(max-width:640px){
+  .profile-stats{grid-template-columns:repeat(2,1fr)}
+  .profile-head{gap:12px}.profile-avatar{width:60px;height:60px;font-size:27px}
+  .profile-head h3{font-size:21px}
+  .profile-row{flex-direction:column}
+  .profile-btn{width:100%}
+}
+</style>
+
 <style id="bottomNav5Styles">
 /* Mobile bottom nav = 5 entries; Watchlist + Upcoming move to header
    quick buttons (mobile only). Desktop nav unchanged (all 7).
@@ -1708,8 +1777,93 @@ body.comments-sheet-locked{overflow:hidden}
         <div class="auth-email" id="authUserEmail"></div>
         <div class="auth-sync-note">✅ Watchlist &amp; Recently Viewed sync is on</div>
       </div>
+      <button type="button" class="report-submit" id="authOpenProfile">👤 My Profile</button>
       <button type="button" class="report-submit" id="authLogout">Log Out</button>
       <div class="report-msg" id="authUserMsg" role="status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE MANAGEMENT -->
+<div class="report-modal hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileHeading">
+  <div class="report-box profile-box">
+    <button type="button" class="report-close" id="profileClose" aria-label="Close profile">✕</button>
+    <h2 id="profileHeading">👤 My Profile</h2>
+    <div class="profile-head">
+      <div class="profile-avatar" id="profileAvatar">K</div>
+      <div>
+        <h3 id="profileName">KaiFlix User</h3>
+        <div class="profile-email" id="profileEmail"></div>
+        <div class="profile-meta">
+          <span class="profile-chip" id="profileProvider">Email account</span>
+          <span class="profile-chip" id="profileJoined">Joined</span>
+        </div>
+      </div>
+    </div>
+    <div class="profile-stats" aria-label="Your activity">
+      <div class="profile-stat"><b id="profileStatWatchlist">0</b><span>Watchlist</span></div>
+      <div class="profile-stat"><b id="profileStatRecent">0</b><span>Recently Viewed</span></div>
+      <div class="profile-stat"><b id="profileStatComments">0</b><span>My Comments</span></div>
+      <div class="profile-stat"><b id="profileStatReplies">0</b><span>Replies to me</span></div>
+    </div>
+
+    <div class="profile-section">
+      <h4>💬 My Activity</h4>
+      <p>Tap any item to open that title and its comments.</p>
+      <div class="profile-tabs" role="tablist" aria-label="Profile activity">
+        <button type="button" id="profileTabComments" class="active">My Comments</button>
+        <button type="button" id="profileTabReplies">↩ Replies to me</button>
+      </div>
+      <div class="profile-list" id="profileList"></div>
+    </div>
+
+    <div class="profile-section theme-section" aria-label="Colour theme">
+      <h4>🎨 Theme</h4>
+      <p>Pick your colour. Saved on this device and your account.</p>
+      <div class="theme-grid" id="themeGridProfile"></div>
+    </div>
+
+    <div class="profile-section">
+      <h4>✏️ Change Name</h4>
+      <p>Your display name on comments. Every name can belong to only one account.</p>
+      <div class="profile-row">
+        <input id="profileNameInput" type="text" maxlength="80" placeholder="Your name" autocomplete="name" aria-label="New display name">
+        <button type="button" class="profile-btn" id="profileRenameBtn">Save Name</button>
+      </div>
+      <div class="auth-name-status" id="profileNameStatus" role="status"></div>
+      <div class="auth-name-suggestions hidden" id="profileNameSuggestions"></div>
+      <div class="profile-msg" id="profileRenameMsg" role="status"></div>
+    </div>
+
+    <div class="profile-section">
+      <h4 id="profilePasswordHeading">🔑 Change Password</h4>
+      <p id="profilePasswordNote"></p>
+      <div id="profileCurrentPasswordRow">
+        <label for="profileCurrentPassword">Current Password</label>
+        <input id="profileCurrentPassword" type="password" maxlength="128" autocomplete="current-password">
+      </div>
+      <label for="profileNewPassword">New Password</label>
+      <input id="profileNewPassword" type="password" maxlength="128" placeholder="At least 8 characters" autocomplete="new-password">
+      <button type="button" class="report-submit" id="profilePasswordBtn">Change Password</button>
+      <div class="profile-msg" id="profilePasswordMsg" role="status"></div>
+    </div>
+
+    <div class="profile-section">
+      <button type="button" class="report-submit" id="profileLogout">Log Out</button>
+    </div>
+
+    <div class="profile-section">
+      <div class="profile-danger">
+        <h4>⚠️ Delete Account</h4>
+        <p>This permanently deletes your account, comments, Watchlist and Recently Viewed. It cannot be undone.</p>
+        <button type="button" class="profile-btn danger" id="profileDeleteToggle">Delete My Account</button>
+        <div id="profileDeleteBox" class="hidden">
+          <label for="profileDeleteInput" id="profileDeleteLabel">Enter your password to confirm</label>
+          <input id="profileDeleteInput" type="password" maxlength="128" autocomplete="current-password">
+          <button type="button" class="report-submit" id="profileDeleteBtn" style="background:linear-gradient(135deg,#e11d48,#881337)">Permanently Delete</button>
+          <div class="profile-msg" id="profileDeleteMsg" role="status"></div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -5510,6 +5664,7 @@ async function initGoogleButton() {
 
 function openAuth(event) {
   if (event) event.preventDefault();
+  if (currentAccount && window.__kfOpenProfile) { window.__kfOpenProfile(); return; }
   renderAuthModal();
   document.getElementById("authModal").classList.remove("hidden");
   if (!currentAccount) initGoogleButton();
@@ -5621,6 +5776,352 @@ document.getElementById("authLogout").addEventListener("click", async () => {
   renderAuthModal();
   if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
 });
+
+/* ---------- PROFILE MANAGEMENT ---------- */
+let profileData = null;
+let profileTab = "comments";
+let profileLists = { comments: null, replies: null };
+
+function profileEl(id) { return document.getElementById(id); }
+function profileMsg(id, text, ok) {
+  const el = profileEl(id);
+  el.textContent = text || "";
+  el.classList.toggle("ok", Boolean(ok));
+}
+function profileJoinedText(iso) {
+  const then = Date.parse(String(iso || "").replace(" ", "T") + "Z");
+  if (!Number.isFinite(then)) return "KaiFlix member";
+  return "Joined " + new Date(then).toLocaleDateString(undefined,
+    { day: "numeric", month: "short", year: "numeric" });
+}
+function renderProfileHead() {
+  const user = (profileData && profileData.user) || currentAccount;
+  if (!user) return;
+  profileEl("profileAvatar").textContent = accountInitial(user);
+  profileEl("profileName").textContent = user.name || "KaiFlix User";
+  profileEl("profileEmail").textContent = user.email || "";
+  profileEl("profileProvider").textContent =
+    (profileData && profileData.provider === "Google")
+      ? "Google account" : "Email account";
+  profileEl("profileJoined").textContent = profileJoinedText(user.created_at);
+  const counts = (profileData && profileData.counts) || {};
+  profileEl("profileStatWatchlist").textContent =
+    counts.watchlist !== undefined ? counts.watchlist : readStoredIds(WATCHLIST_KEY).length;
+  profileEl("profileStatRecent").textContent =
+    counts.recent !== undefined ? counts.recent : readStoredIds(RECENTLY_VIEWED_KEY).length;
+  profileEl("profileStatComments").textContent = counts.comments || 0;
+  profileEl("profileStatReplies").textContent = counts.replies || 0;
+  const nameInput = profileEl("profileNameInput");
+  if (document.activeElement !== nameInput) nameInput.value = user.name || "";
+  const hasPassword = !profileData || profileData.has_password !== false;
+  profileEl("profilePasswordHeading").textContent =
+    hasPassword ? "🔑 Change Password" : "🔑 Set a Password";
+  profileEl("profilePasswordNote").textContent = hasPassword
+    ? "Changing your password signs you out on other devices."
+    : "You signed up with Google. Set a password if you also want to log in with email.";
+  profileEl("profileCurrentPasswordRow").classList.toggle("hidden", !hasPassword);
+  profileEl("profilePasswordBtn").textContent =
+    hasPassword ? "Change Password" : "Set Password";
+  profileEl("profileDeleteLabel").textContent = hasPassword
+    ? "Enter your password to confirm"
+    : "Type DELETE to confirm";
+  const deleteInput = profileEl("profileDeleteInput");
+  deleteInput.type = hasPassword ? "password" : "text";
+  deleteInput.placeholder = hasPassword ? "" : "DELETE";
+  deleteInput.autocomplete = hasPassword ? "current-password" : "off";
+}
+function profileItemButton(item, kind) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "profile-item";
+  const top = document.createElement("div");
+  top.className = "pi-top";
+  const title = document.createElement("span");
+  title.className = "pi-title";
+  title.textContent = kind === "replies"
+    ? ("↩ " + ((item.author && item.author.name) || "KaiFlix User") +
+       " replied · " + item.title_name)
+    : item.title_name;
+  const time = document.createElement("span");
+  time.className = "pi-time";
+  time.textContent = commentTimeAgo(item.created_at);
+  top.append(title, time);
+  if (item.is_spoiler || item.blurred) {
+    const badge = document.createElement("span");
+    badge.className = "comment-spoiler-badge";
+    badge.textContent = "⚠️ SPOILER";
+    top.appendChild(badge);
+  }
+  const body = document.createElement("div");
+  body.className = "pi-body";
+  body.textContent = item.blurred
+    ? "⚠️ Spoiler — open the title to reveal it."
+    : (item.body || "");
+  btn.append(top, body);
+  const sub = document.createElement("div");
+  sub.className = "pi-sub";
+  if (kind === "replies") {
+    sub.textContent = "On your comment: “" +
+      String(item.parent_body || "").slice(0, 90) + "”";
+  } else {
+    const bits = [];
+    if (item.parent_id) bits.push("Reply");
+    if (item.reply_count) bits.push(item.reply_count +
+      (item.reply_count === 1 ? " reply" : " replies"));
+    if (item.reaction_count) bits.push("❤️ " + item.reaction_count);
+    sub.textContent = bits.join(" · ") || "Tap to open";
+  }
+  btn.appendChild(sub);
+  btn.addEventListener("click", () => openTitleAndComments(item.title_id, item.id));
+  return btn;
+}
+function renderProfileList() {
+  const list = profileEl("profileList");
+  list.replaceChildren();
+  const items = profileLists[profileTab];
+  if (items === null) {
+    const empty = document.createElement("div");
+    empty.className = "profile-empty";
+    empty.textContent = "Loading...";
+    list.appendChild(empty);
+    return;
+  }
+  if (!items.length) {
+    const empty = document.createElement("div");
+    empty.className = "profile-empty";
+    empty.textContent = profileTab === "replies"
+      ? "No replies yet. When someone replies to your comment, it will show here. ↩"
+      : "No comments yet. Open any title and tap 💬 Comments to join the discussion.";
+    list.appendChild(empty);
+    return;
+  }
+  items.forEach(item => list.appendChild(profileItemButton(item, profileTab)));
+}
+async function loadProfile() {
+  profileLists = { comments: null, replies: null };
+  renderProfileHead();
+  renderProfileList();
+  try {
+    profileData = await authApi("/api/user/profile");
+    if (profileData.user) {
+      currentAccount = profileData.user;
+      renderAccountNav();
+    }
+    renderProfileHead();
+  } catch (error) { /* head already shows the logged-in user */ }
+  try {
+    const data = await authApi("/api/user/comments");
+    profileLists.comments = Array.isArray(data.comments) ? data.comments : [];
+  } catch (error) { profileLists.comments = []; }
+  try {
+    const data = await authApi("/api/user/replies");
+    profileLists.replies = Array.isArray(data.replies) ? data.replies : [];
+  } catch (error) { profileLists.replies = []; }
+  renderProfileList();
+}
+function openProfile(event) {
+  if (event) event.preventDefault();
+  if (!currentAccount) { openAuth(); return; }
+  closeAuth();
+  profileTab = "comments";
+  profileEl("profileTabComments").classList.add("active");
+  profileEl("profileTabReplies").classList.remove("active");
+  profileEl("profileDeleteBox").classList.add("hidden");
+  profileEl("profileDeleteInput").value = "";
+  profileMsg("profileRenameMsg", "");
+  profileMsg("profilePasswordMsg", "");
+  profileMsg("profileDeleteMsg", "");
+  profileEl("profileModal").classList.remove("hidden");
+  loadProfile();
+}
+function closeProfile() {
+  profileEl("profileModal").classList.add("hidden");
+}
+window.__kfOpenProfile = openProfile;
+window.__kfCloseProfile = closeProfile;
+
+// Tap a comment/reply: open the title, open its comment sheet, highlight it.
+async function openTitleAndComments(titleId, commentId) {
+  closeProfile();
+  closeAuth();
+  await openTitle(titleId);
+  for (let i = 0; i < 40; i++) {
+    const openBtn = document.getElementById("commentsOpenBtn");
+    const overlay = document.getElementById("commentsSheetOverlay");
+    if (openBtn && overlay) {
+      if (!overlay.classList.contains("open")) openBtn.click();
+      const item = overlay.querySelector(
+        '[data-comment-id="' + commentId + '"]');
+      if (item) {
+        item.classList.add("kf-highlight");
+        item.scrollIntoView({ block: "center", behavior: "smooth" });
+        setTimeout(() => item.classList.remove("kf-highlight"), 3500);
+        return;
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+}
+
+profileEl("profileClose").addEventListener("click", closeProfile);
+profileEl("profileModal").addEventListener("click", event => {
+  if (event.target.id === "profileModal") closeProfile();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" &&
+      !profileEl("profileModal").classList.contains("hidden")) closeProfile();
+});
+profileEl("profileTabComments").addEventListener("click", () => {
+  profileTab = "comments";
+  profileEl("profileTabComments").classList.add("active");
+  profileEl("profileTabReplies").classList.remove("active");
+  renderProfileList();
+});
+profileEl("profileTabReplies").addEventListener("click", () => {
+  profileTab = "replies";
+  profileEl("profileTabReplies").classList.add("active");
+  profileEl("profileTabComments").classList.remove("active");
+  renderProfileList();
+});
+const profileOpenBtn = document.getElementById("authOpenProfile");
+if (profileOpenBtn) profileOpenBtn.addEventListener("click", openProfile);
+
+// Rename: live unique/reserved check, same rules as signup.
+(function () {
+  const input = profileEl("profileNameInput");
+  const status = profileEl("profileNameStatus");
+  const chips = profileEl("profileNameSuggestions");
+  let timer = null, seq = 0;
+  function showSuggestions(list) {
+    chips.textContent = "";
+    (list || []).forEach(name => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = name;
+      b.addEventListener("click", () => { input.value = name; input.focus(); check(); });
+      chips.appendChild(b);
+    });
+    chips.classList.toggle("hidden", !chips.children.length);
+  }
+  async function check() {
+    const name = input.value.trim();
+    const mine = ++seq;
+    const current = currentAccount ? (currentAccount.name || "") : "";
+    if (name && name.toLowerCase() === current.trim().toLowerCase()) {
+      status.textContent = "✓ This is your current name";
+      status.className = "auth-name-status free";
+      showSuggestions([]);
+      return;
+    }
+    if (name.length < 2) {
+      status.textContent = ""; status.className = "auth-name-status";
+      showSuggestions([]); return;
+    }
+    try {
+      const data = await authApi("/api/auth/name-check?name=" + encodeURIComponent(name));
+      if (mine !== seq) return;
+      if (data.available) {
+        status.textContent = "✓ This name is available";
+        status.className = "auth-name-status free";
+        showSuggestions([]);
+      } else {
+        status.textContent = data.reserved
+          ? "✕ This name is reserved" : "✕ This name is taken";
+        status.className = "auth-name-status taken";
+        showSuggestions(data.suggestions);
+      }
+    } catch (error) { /* server still checks on save */ }
+  }
+  input.addEventListener("input", () => {
+    clearTimeout(timer); timer = setTimeout(check, 350);
+  });
+  profileEl("profileRenameBtn").addEventListener("click", async () => {
+    const btn = profileEl("profileRenameBtn");
+    const name = input.value.trim();
+    profileMsg("profileRenameMsg", "");
+    btn.disabled = true;
+    try {
+      const data = await authApi("/api/user/profile", {
+        method: "PUT", body: JSON.stringify({ name }) });
+      currentAccount = data.user;
+      if (profileData) profileData.user = data.user;
+      renderAccountNav();
+      renderAuthModal();
+      renderProfileHead();
+      status.textContent = "✓ This is your current name";
+      status.className = "auth-name-status free";
+      showSuggestions([]);
+      profileMsg("profileRenameMsg", "✅ Name changed to " + data.user.name, true);
+      if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
+    } catch (error) {
+      profileMsg("profileRenameMsg", error.message);
+      if (error.data && Array.isArray(error.data.suggestions)) {
+        showSuggestions(error.data.suggestions);
+      }
+    } finally { btn.disabled = false; }
+  });
+})();
+
+profileEl("profilePasswordBtn").addEventListener("click", async () => {
+  const btn = profileEl("profilePasswordBtn");
+  profileMsg("profilePasswordMsg", "");
+  btn.disabled = true;
+  try {
+    const data = await authApi("/api/user/password", {
+      method: "POST",
+      body: JSON.stringify({
+        current_password: profileEl("profileCurrentPassword").value,
+        new_password: profileEl("profileNewPassword").value,
+      }) });
+    profileEl("profileCurrentPassword").value = "";
+    profileEl("profileNewPassword").value = "";
+    if (profileData) profileData.has_password = true;
+    renderProfileHead();
+    profileMsg("profilePasswordMsg", data.password_set
+      ? "✅ Password set. You can now log in with email too."
+      : "✅ Password changed. Other devices have been signed out.", true);
+  } catch (error) {
+    profileMsg("profilePasswordMsg", error.message);
+  } finally { btn.disabled = false; }
+});
+
+profileEl("profileLogout").addEventListener("click", async () => {
+  try { await authApi("/api/auth/logout", { method: "POST", body: "{}" }); } catch (error) {}
+  currentAccount = null;
+  profileData = null;
+  closeProfile();
+  renderAccountNav();
+  renderAuthModal();
+  if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
+});
+
+profileEl("profileDeleteToggle").addEventListener("click", () => {
+  profileEl("profileDeleteBox").classList.toggle("hidden");
+  profileEl("profileDeleteInput").focus();
+});
+profileEl("profileDeleteBtn").addEventListener("click", async () => {
+  const btn = profileEl("profileDeleteBtn");
+  const value = profileEl("profileDeleteInput").value;
+  const hasPassword = !profileData || profileData.has_password !== false;
+  profileMsg("profileDeleteMsg", "");
+  if (!confirm("Permanently delete your KaiFlix account? This cannot be undone.")) return;
+  btn.disabled = true;
+  try {
+    await authApi("/api/user/profile", {
+      method: "DELETE",
+      body: JSON.stringify(hasPassword ? { password: value } : { confirm: value }) });
+    currentAccount = null;
+    profileData = null;
+    closeProfile();
+    renderAccountNav();
+    renderAuthModal();
+    if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
+    alert("Your account has been deleted. You can open a new account with the same email any time.");
+  } catch (error) {
+    profileMsg("profileDeleteMsg", error.message);
+    btn.disabled = false;
+  }
+});
+
 initAccount();
 
 
@@ -5731,6 +6232,7 @@ initAccount();
   }
   build(document.getElementById("themeGridMenu"));
   build(document.getElementById("themeGridDesktop"));
+  build(document.getElementById("themeGridProfile"));
   mark();
   var btn=document.getElementById("themeBtn"), pop=document.getElementById("themePop");
   if(btn&&pop){

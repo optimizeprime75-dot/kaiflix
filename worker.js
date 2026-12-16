@@ -1395,12 +1395,12 @@ function nameKey(name) {
     .replace(/\s+/g, " ").trim();
   return key || null;
 }
-async function nameTaken(env, name) {
+async function nameTaken(env, name, excludeId) {
   const key = nameKey(name);
   if (!key) return false;
   const row = await env.DB.prepare("SELECT id FROM users WHERE name_key = ?")
     .bind(key).first();
-  return Boolean(row);
+  return Boolean(row) && Number(row.id) !== Number(excludeId || 0);
 }
 async function nameSuggestions(env, name) {
   const base = String(name || "").trim().slice(0, 70);
@@ -1658,6 +1658,216 @@ async function handleUserList(request, env, path) {
   return privateJson({ success: true, ids });
 }
 
+
+/* ---------- PROFILE MANAGEMENT (own account only) ---------- */
+
+// Shared account-removal cascade. The admin delete additionally blocks the
+// email from re-registering (blocked_emails); a user deleting their own
+// account does NOT block their email, so they can come back later.
+function userDeletionStatements(env, id) {
+  return [
+    env.DB.prepare("UPDATE reports SET user_id = NULL WHERE user_id = ?").bind(id),
+    env.DB.prepare("UPDATE requests SET user_id = NULL WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM user_watchlist WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM user_recent WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM comment_reactions WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM comment_reports WHERE reporter_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM comment_reactions WHERE comment_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM comment_reports WHERE comment_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM comments WHERE parent_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM comments WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
+  ];
+}
+
+async function profileUser(request, env) {
+  const user = await currentUser(request, env);
+  if (!user) return { error: privateJson({ error: "Please log in" }, 401) };
+  if (user.banned) return { error: privateJson({ error: "Your account is banned" }, 403) };
+  return { user };
+}
+
+async function handleUserProfile(request, env, path) {
+  const { user, error } = await profileUser(request, env);
+  if (error) return error;
+
+  if (path === "/api/user/profile" && request.method === "GET") {
+    const row = await env.DB.prepare(
+      `SELECT u.id, u.email, u.name, u.google_sub, u.password_hash, u.theme,
+              u.created_at,
+              (SELECT COUNT(*) FROM user_watchlist w WHERE w.user_id = u.id) AS watchlist_count,
+              (SELECT COUNT(*) FROM user_recent v WHERE v.user_id = u.id) AS recent_count,
+              (SELECT COUNT(*) FROM comments c WHERE c.user_id = u.id) AS comment_count,
+              (SELECT COUNT(*) FROM comments r JOIN comments p ON p.id = r.parent_id
+                WHERE p.user_id = u.id AND r.user_id <> u.id) AS reply_count
+       FROM users u WHERE u.id = ?`
+    ).bind(user.id).first();
+    if (!row) return privateJson({ error: "Please log in" }, 401);
+    return privateJson({
+      user: publicUser(row),
+      provider: row.google_sub ? "Google" : "Email",
+      has_password: Boolean(row.password_hash),
+      theme: KF_THEMES.includes(row.theme) ? row.theme : "cyan",
+      counts: {
+        watchlist: row.watchlist_count, recent: row.recent_count,
+        comments: row.comment_count, replies: row.reply_count,
+      },
+    });
+  }
+
+  if (path === "/api/user/comments" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT c.id, c.title_id, c.parent_id, c.body, c.is_spoiler, c.created_at,
+              t.title AS title_name,
+              (SELECT COUNT(*) FROM comments r WHERE r.parent_id = c.id) AS reply_count,
+              (SELECT COUNT(*) FROM comment_reactions x WHERE x.comment_id = c.id) AS reaction_count
+       FROM comments c LEFT JOIN titles t ON t.id = c.title_id
+       WHERE c.user_id = ? ORDER BY c.id DESC LIMIT 200`
+    ).bind(user.id).all();
+    return privateJson({
+      comments: result.results.map(r => ({
+        id: r.id, title_id: r.title_id,
+        title_name: r.title_name || ("Title #" + r.title_id),
+        parent_id: r.parent_id || null, body: r.body,
+        is_spoiler: Boolean(r.is_spoiler), created_at: r.created_at,
+        reply_count: r.reply_count || 0, reaction_count: r.reaction_count || 0,
+      })),
+    });
+  }
+
+  if (path === "/api/user/replies" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT r.id, r.title_id, r.parent_id, r.body, r.is_spoiler, r.created_at,
+              au.name AS author_name, t.title AS title_name,
+              p.body AS parent_body,
+              (SELECT COUNT(*) FROM comment_reports sr WHERE sr.comment_id = r.id
+                 AND sr.status = 'Pending' AND sr.reason_type = 'spoiler')
+                AS pending_spoiler_reports
+       FROM comments r
+       JOIN comments p ON p.id = r.parent_id
+       JOIN users au ON au.id = r.user_id
+       LEFT JOIN titles t ON t.id = r.title_id
+       WHERE p.user_id = ? AND r.user_id <> ?
+       ORDER BY r.id DESC LIMIT 200`
+    ).bind(user.id, user.id).all();
+    return privateJson({
+      replies: result.results.map(r => ({
+        id: r.id, title_id: r.title_id,
+        title_name: r.title_name || ("Title #" + r.title_id),
+        parent_id: r.parent_id, body: r.body,
+        is_spoiler: Boolean(r.is_spoiler),
+        blurred: Boolean(r.is_spoiler) || (r.pending_spoiler_reports || 0) > 0,
+        created_at: r.created_at,
+        author: { name: r.author_name || "KaiFlix User" },
+        parent_body: r.parent_body || "",
+      })),
+    });
+  }
+
+  if (path === "/api/user/profile" && request.method === "PUT") {
+    // Rename, with the same unique/reserved rules as signup. Keeping your
+    // own current name is always allowed (the owner's ADMIN included).
+    if (await authRateLimited(request, env, "profile-rename", 20)) {
+      return privateJson({ error: "Too many attempts. Try again later." }, 429);
+    }
+    const { body, error: bodyError } = await readBody(request);
+    if (bodyError) return privateJson({ error: bodyError }, 400);
+    const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
+    if (name.length < 2 || !nameKey(name)) {
+      return privateJson({ error: "Name must be at least 2 characters" }, 400);
+    }
+    const sameAsCurrent = nameKey(name) === nameKey(user.name || "");
+    if (!sameAsCurrent && isReservedName(name)) {
+      return privateJson({ error: "This name is reserved",
+        suggestions: await nameSuggestions(env, name) }, 400);
+    }
+    if (!sameAsCurrent && await nameTaken(env, name, user.id)) {
+      return privateJson({ error: NAME_TAKEN_ERROR,
+        suggestions: await nameSuggestions(env, name) }, 409);
+    }
+    try {
+      await env.DB.prepare("UPDATE users SET name = ?, name_key = ? WHERE id = ?")
+        .bind(name, nameKey(name), user.id).run();
+    } catch (err) {
+      if (String(err && err.message).includes("name_key")) {
+        return privateJson({ error: NAME_TAKEN_ERROR,
+          suggestions: await nameSuggestions(env, name) }, 409);
+      }
+      throw err;
+    }
+    const row = await env.DB.prepare(
+      "SELECT id, email, name, google_sub, created_at FROM users WHERE id = ?"
+    ).bind(user.id).first();
+    return privateJson({ success: true, user: publicUser(row) });
+  }
+
+  if (path === "/api/user/password" && request.method === "POST") {
+    // Email accounts change with the current password. A Google account
+    // with no password yet may set one (then email login works too);
+    // once a password exists, changing it always needs the current one.
+    if (await authRateLimited(request, env, "profile-password", 10)) {
+      return privateJson({ error: "Too many attempts. Try again later." }, 429);
+    }
+    const { body, error: bodyError } = await readBody(request);
+    if (bodyError) return privateJson({ error: bodyError }, 400);
+    const current = typeof body.current_password === "string" ? body.current_password : "";
+    const next = typeof body.new_password === "string" ? body.new_password : "";
+    if (next.length < 8 || next.length > 128) {
+      return privateJson({ error: "Password must be 8 to 128 characters" }, 400);
+    }
+    const row = await env.DB.prepare(
+      "SELECT password_hash, salt FROM users WHERE id = ?").bind(user.id).first();
+    const hadPassword = Boolean(row && row.password_hash && row.salt);
+    if (hadPassword) {
+      const candidate = await hashPassword(current, row.salt);
+      if (!timingSafeEqual(candidate, row.password_hash)) {
+        return privateJson({ error: "Current password is incorrect" }, 401);
+      }
+      if (current === next) {
+        return privateJson({ error: "New password must be different from the current one" }, 400);
+      }
+    }
+    const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+    const passwordHash = await hashPassword(next, salt);
+    const token = readSessionToken(request);
+    const keepHash = token ? await sha256Hex(token) : "";
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET password_hash = ?, salt = ? WHERE id = ?")
+        .bind(passwordHash, salt, user.id),
+      // Sign out every other device; this session stays logged in.
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?")
+        .bind(user.id, keepHash),
+    ]);
+    return privateJson({ success: true, password_set: !hadPassword });
+  }
+
+  if (path === "/api/user/profile" && request.method === "DELETE") {
+    // Self-delete: password confirm when the account has a password,
+    // otherwise (Google-only) type DELETE. The email is NOT blocked.
+    if (await authRateLimited(request, env, "profile-delete", 5)) {
+      return privateJson({ error: "Too many attempts. Try again later." }, 429);
+    }
+    const { body, error: bodyError } = await readBody(request);
+    if (bodyError) return privateJson({ error: bodyError }, 400);
+    const row = await env.DB.prepare(
+      "SELECT password_hash, salt FROM users WHERE id = ?").bind(user.id).first();
+    if (row && row.password_hash && row.salt) {
+      const password = typeof body.password === "string" ? body.password : "";
+      const candidate = await hashPassword(password, row.salt);
+      if (!timingSafeEqual(candidate, row.password_hash)) {
+        return privateJson({ error: "Password is incorrect" }, 401);
+      }
+    } else if (body.confirm !== "DELETE") {
+      return privateJson({ error: "Type DELETE to confirm" }, 400);
+    }
+    await env.DB.batch(userDeletionStatements(env, user.id));
+    return authJson({ success: true, deleted: true, email_blocked: false }, 200, null);
+  }
+
+  return json({ error: "Method not allowed" }, 405);
+}
+
 async function handleAdminUsers(env) {
   const countRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").first();
   const blocked = await env.DB.prepare(
@@ -1712,18 +1922,7 @@ async function handleAdminUserAction(request, env, path) {
     env.DB.prepare(
       "INSERT OR IGNORE INTO blocked_emails (email_hash, reason) VALUES (?, 'account deleted by admin')"
     ).bind(emailHash),
-    env.DB.prepare("UPDATE reports SET user_id = NULL WHERE user_id = ?").bind(id),
-    env.DB.prepare("UPDATE requests SET user_id = NULL WHERE user_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM user_watchlist WHERE user_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM user_recent WHERE user_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM comment_reactions WHERE user_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM comment_reports WHERE reporter_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM comment_reactions WHERE comment_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
-    env.DB.prepare("DELETE FROM comment_reports WHERE comment_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
-    env.DB.prepare("DELETE FROM comments WHERE parent_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
-    env.DB.prepare("DELETE FROM comments WHERE user_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
+    ...userDeletionStatements(env, id),
   ]);
   return privateJson({ success: true, id, deleted: true, email_blocked: true });
 }
@@ -2076,7 +2275,9 @@ export default {
 
       // Visitor accounts: session-cookie routes, never admin-password routes.
       const isAuthRoute = path.startsWith("/api/auth/");
-      const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent" || path === "/api/user/theme";
+      const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent" || path === "/api/user/theme" ||
+        path === "/api/user/profile" || path === "/api/user/comments" ||
+        path === "/api/user/replies" || path === "/api/user/password";
       const isAdminUsersRoute = path === "/api/admin/users" ||
         /^\/api\/admin\/users\/\d+(?:\/ban)?$/.test(path);
       const isAdminBlockedRoute =
@@ -2130,6 +2331,10 @@ export default {
 
       if (isAuthRoute) return handleAuth(request, env, path);
       if (path === "/api/user/theme") return handleUserTheme(request, env);
+      if (path === "/api/user/profile" || path === "/api/user/comments" ||
+          path === "/api/user/replies" || path === "/api/user/password") {
+        return handleUserProfile(request, env, path);
+      }
       if (isUserRoute) return handleUserList(request, env, path);
       if (isAdminUsersRoute) {
         if (path === "/api/admin/users") {
