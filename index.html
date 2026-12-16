@@ -1759,6 +1759,34 @@ body.comments-sheet-locked{overflow:hidden}
    (flag set on login, cleared on logout); auth check confirms after load. */
 (function(){try{var t=localStorage.getItem("kaiflixTheme");var member=localStorage.getItem("kaiflixMember")==="1";var ok=["cyan","red","purple","green","gold","pink","orange","teal","indigo","rose","lime","silver"];document.documentElement.dataset.theme=(member&&ok.indexOf(t)>=0)?t:"cyan";}catch(e){document.documentElement.dataset.theme="cyan";}})();
 </script>
+
+<style id="slidingPillStyles">
+/* Sliding glowing pill nav (2026-12-16 preview): transform-only,
+   no new backdrop-blur. Pill colour follows the active tab:
+   theme accent / gold (Watchlist) / red (Upcoming). */
+@media(min-width:701px){nav{position:relative}}
+.nav-pill{position:absolute;left:0;top:0;width:100px;height:100%;border-radius:999px;
+  background:var(--accent-grad);pointer-events:none;z-index:0;opacity:0;
+  border:1px solid rgba(255,255,255,.45);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 24px rgba(var(--th-rgb,34,211,238),.45),0 0 18px rgba(var(--th-rgb,34,211,238),.35);
+  transform-origin:left center;will-change:transform;
+  transition:transform .35s cubic-bezier(.34,1.45,.4,1),opacity .2s ease}
+.nav-pill.on{opacity:1}
+.nav-pill.gold{background:var(--gold-grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 24px rgba(245,196,81,.45),0 0 18px rgba(245,196,81,.35)}
+.nav-pill.red{background:var(--red-grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 24px rgba(225,29,72,.45),0 0 18px rgba(225,29,72,.35)}
+nav a{position:relative;z-index:1;color:rgba(219,233,245,.62)}
+nav a .nav-ico{opacity:.65}
+nav a.active{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#fff}
+nav a[data-nav-watchlist].active{color:#241a04}
+nav a.active .nav-ico{opacity:1;color:#fff;animation:navIcoBounce .38s cubic-bezier(.34,1.6,.4,1)}
+nav a[data-nav-watchlist].active .nav-ico{color:#241a04}
+@keyframes navIcoBounce{0%{transform:scale(.8)}55%{transform:scale(1.22)}100%{transform:scale(1.08)}}
+nav a.active .nav-ico{transform:scale(1.08)}
+@media(prefers-reduced-motion:reduce){
+  .nav-pill{transition:opacity .2s ease}
+  nav a.active .nav-ico{animation:none}
+}
+</style>
 </head>
 
 <body>
@@ -8211,6 +8239,41 @@ initAccount();
   if(typeof currentAccount!=="undefined"&&currentAccount){
     window.__kfThemeMemberState(true);
   }
+})();
+</script>
+
+<script>
+/* Sliding pill: follows the active nav link (mobile bottom nav +
+   desktop nav share one <nav>). Transform-only slide. */
+(function(){
+  var nav=document.querySelector('header nav');
+  if(!nav) return;
+  var pill=document.createElement('span');
+  pill.className='nav-pill';pill.setAttribute('aria-hidden','true');
+  nav.insertBefore(pill,nav.firstChild);
+  var raf=0;
+  function place(){
+    raf=0;
+    var a=nav.querySelector('a.active');
+    if(!a||a.offsetParent===null&&getComputedStyle(a).display==='none'||a.getClientRects().length===0){
+      pill.classList.remove('on');return;
+    }
+    var nr=nav.getBoundingClientRect(),ar=a.getBoundingClientRect();
+    if(!ar.width){pill.classList.remove('on');return;}
+    pill.style.height=ar.height+'px';
+    pill.style.transform='translate('+(ar.left-nr.left)+'px,'+(ar.top-nr.top)+'px) scaleX('+(ar.width/100)+')';
+    pill.classList.toggle('gold',a.hasAttribute('data-nav-watchlist'));
+    pill.classList.toggle('red',a.hasAttribute('data-nav-upcoming'));
+    pill.classList.add('on');
+  }
+  function schedule(){if(!raf)raf=requestAnimationFrame(place);}
+  new MutationObserver(schedule).observe(nav,{attributes:true,subtree:true,attributeFilter:['class']});
+  window.addEventListener('resize',schedule);
+  window.addEventListener('hashchange',function(){schedule();setTimeout(schedule,60);});
+  window.addEventListener('load',schedule);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(schedule);
+  schedule();setTimeout(schedule,120);setTimeout(schedule,600);
+  window.__navPillPlace=schedule;
 })();
 </script>
 </body>
