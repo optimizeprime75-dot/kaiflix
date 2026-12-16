@@ -1351,6 +1351,22 @@ function validEmail(email) {
   return typeof email === "string" && email.length <= 254 &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
+// Reserved display names: only the site owner may use ADMIN / ANAS / KaiFlix.
+// Normalisation folds case, accents, spaces and punctuation, maps common
+// leetspeak (4dmin, adm1n, k41fl1x) and ignores trailing digits (admin1),
+// then requires an exact match. Longer real names that merely contain a
+// reserved word (e.g. "Anas Rahman", "Admin Khan") stay allowed.
+const RESERVED_NAMES = new Set(["admin", "anas", "kaiflix"]);
+function isReservedName(name) {
+  const folded = String(name || "")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9@$]/g, "")
+    .replace(/\d+$/, "")
+    .replace(/[013457@$]/g, (c) =>
+      ({ "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s" }[c]));
+  return RESERVED_NAMES.has(folded);
+}
 function authJson(data, status, token) {
   const response = privateJson(data, status || 200);
   if (token !== undefined) {
@@ -1427,6 +1443,11 @@ async function handleAuth(request, env, path) {
       return privateJson({ error: "This account has been banned. Contact the admin if you think this is a mistake." }, 403);
     }
     if (!user) {
+      // New Google signup only; existing accounts (matched by google_sub or
+      // email above) log in unaffected, including the owner's ADMIN account.
+      if (isReservedName(name)) {
+        return privateJson({ error: "This name is reserved" }, 400);
+      }
       const inserted = await env.DB.prepare(
         "INSERT INTO users (email, name, google_sub) VALUES (?, ?, ?)"
       ).bind(email, name, info.sub).run();
@@ -1457,6 +1478,9 @@ async function handleAuth(request, env, path) {
 
   if (kind === "register") {
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
+    if (isReservedName(name)) {
+      return privateJson({ error: "This name is reserved" }, 400);
+    }
     const existing = await env.DB.prepare("SELECT id FROM users WHERE email = ?")
       .bind(email).first();
     if (existing) {
