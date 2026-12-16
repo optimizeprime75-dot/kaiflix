@@ -1388,6 +1388,71 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
   #profilePageChat .msg-thread{scroll-behavior:auto}}
 
 
+
+/* Notifications + online status + group chat (no new blur) */
+.bell-btn{position:relative;flex:0 0 auto;width:42px;height:42px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  font-size:19px;color:#fff;border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.07);transition:transform .18s ease,border-color .18s ease}
+.bell-btn:hover{border-color:rgba(var(--th-rgb,34,211,238),.65)}
+.bell-btn:active{transform:scale(.94)}
+.bell-btn .bell-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;
+  padding:0 5px;border-radius:999px;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:900;color:#fff;
+  background:linear-gradient(135deg,#e11d48,#f59e0b);border:2px solid rgba(8,22,40,.95)}
+.menu-bell-badge{margin-left:auto}
+.notif-list{display:grid;gap:8px;max-height:62dvh;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.notif-item{display:flex;gap:12px;align-items:flex-start;width:100%;box-sizing:border-box;
+  text-align:left;cursor:pointer;font:inherit;color:#fff;padding:13px 14px;border-radius:17px;
+  border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04)}
+.notif-item.unread{border-color:rgba(var(--th-rgb,34,211,238),.6);
+  background:linear-gradient(160deg,rgba(var(--th-rgb,34,211,238),.16),rgba(255,255,255,.04))}
+.notif-ico{width:42px;height:42px;flex:0 0 auto;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-size:19px;
+  background:rgba(var(--th-rgb,34,211,238),.18);
+  border:1px solid rgba(var(--th-rgb,34,211,238),.45)}
+.notif-main{flex:1;min-width:0}
+.notif-text{display:block;font-size:14px;line-height:1.45}
+.notif-time{display:block;color:#8fa6bf;font-size:11.5px;font-weight:700;margin-top:3px}
+.notif-dot{width:10px;height:10px;flex:0 0 auto;border-radius:50%;margin-top:6px;
+  background:#22c55e;box-shadow:0 0 10px rgba(34,197,94,.8)}
+.avatar-wrap{position:relative;flex:0 0 auto;display:inline-flex}
+.online-dot{position:absolute;right:1px;bottom:1px;width:13px;height:13px;border-radius:50%;
+  background:#22c55e;border:2.5px solid rgba(8,22,40,.95);
+  box-shadow:0 0 8px rgba(34,197,94,.75)}
+.msg-presence{display:block;font-size:11.5px;font-weight:800;color:#8fa6bf;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg-presence.on{color:#4ade80}
+.msg-partner-text{display:flex;flex-direction:column;min-width:0;flex:1}
+.partner-presence{font-size:13px;font-weight:800;color:#8fa6bf}
+.partner-presence.on{color:#4ade80}
+.msg-section-title{margin:16px 2px 8px;font-size:13px;font-weight:900;
+  letter-spacing:.06em;text-transform:uppercase;color:#9fb4cc}
+.group-avatar{background:linear-gradient(145deg,#a78bfa,#7c3aed)!important}
+.group-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.group-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;
+  border-radius:999px;font-size:13px;font-weight:800;color:#fff;
+  border:1px solid rgba(var(--th-rgb,34,211,238),.55);
+  background:rgba(var(--th-rgb,34,211,238),.16)}
+.group-chip button{border:0;background:none;color:#fda4af;cursor:pointer;
+  font:inherit;font-weight:900;padding:0}
+#profilePageGroupChat.active{display:flex;flex-direction:column;flex:1;min-height:0}
+#profilePageGroupChat .msg-thread{flex:1;min-height:0;max-height:none;
+  scrollbar-gutter:stable;padding:16px 14px}
+.msg-sender-name{display:block;font-size:11.5px;font-weight:900;margin-bottom:3px;
+  color:rgba(var(--th-rgb,34,211,238),1)}
+.member-row{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:15px;
+  border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04)}
+.member-row .msg-avatar{width:40px;height:40px;font-size:16px}
+@media(max-width:640px){
+  #profilePageGroupChat .msg-thread{padding:14px 10px;border-radius:16px}
+  .bell-btn{width:40px;height:40px}
+}
+
+.msg-thread-head{flex-wrap:nowrap}
+.msg-partner-text h3{flex:none!important;min-width:0!important}
+#profilePageNotifications .profile-subhead h3{white-space:nowrap;font-size:19px}
 .comment-item.kf-highlight{outline:2px solid rgba(var(--th-rgb,34,211,238),.9);
   outline-offset:3px;border-radius:14px}
 @media(max-width:640px){
@@ -1711,6 +1776,7 @@ body.comments-sheet-locked{overflow:hidden}
     <a href="#watchlist" data-nav-watchlist aria-label="My Watchlist"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/></svg><span>Watchlist</span><span class="nav-badge" id="watchlistCount" hidden>0</span></a>
 <a href="#account" data-nav-account aria-label="Log in or sign up"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><span class="auth-avatar" aria-hidden="true">K</span><span class="auth-nav-label">Account</span></a>
   </nav>
+  <button type="button" class="bell-btn" id="bellBtn" hidden aria-label="Notifications">🔔<span class="bell-badge hidden" id="bellBadge">0</span></button>
   <button type="button" class="theme-btn" id="themeBtn" hidden aria-label="Colour theme" aria-haspopup="true" aria-expanded="false"><span class="theme-dot" aria-hidden="true"></span></button>
 </header>
 <div class="theme-pop" id="themePop" hidden role="dialog" aria-label="Colour theme"><div class="theme-section" style="padding:0"><h3>🎨 Theme</h3><p>Pick your colour.</p><div class="theme-grid" id="themeGridDesktop"></div></div></div>
@@ -1735,6 +1801,11 @@ body.comments-sheet-locked{overflow:hidden}
     <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m10.5 13.5 4 2.5-4 2.5Z" fill="currentColor" stroke="none"/></svg>
     <span>Upcoming<small>Releases coming soon</small></span>
   </a>
+  <button type="button" class="menu-item" data-menu-notifications id="menuNotifications" hidden aria-label="Notifications">
+    <span aria-hidden="true" style="font-size:20px">🔔</span>
+    <span>Notifications<small>Replies, messages and updates</small></span>
+    <span class="nav-badge menu-bell-badge" id="menuBellBadge" hidden>0</span>
+  </button>
   <div class="menu-divider" aria-hidden="true"></div>
   <button type="button" class="menu-item" data-menu-install id="menuInstall" hidden aria-label="Install KaiFlix app">
     <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
@@ -1990,6 +2061,7 @@ body.comments-sheet-locked{overflow:hidden}
         <div class="profile-stat"><b id="profileStatReplies">0</b><span>Replies to me</span></div>
       </div>
       <div class="profile-menu">
+        <button type="button" class="profile-menu-item" id="profileTabNotifications" data-profile-page="notifications"><span class="pm-ico">🔔</span><span class="pm-text"><span class="pm-title">Notifications</span><span class="pm-sub">Replies, messages and updates</span></span><span class="pm-badge unread hidden" id="profileMenuNotifBadge">0</span><span class="pm-arrow">›</span></button>
         <button type="button" class="profile-menu-item" id="profileTabMessages" data-profile-page="messages"><span class="pm-ico">✉️</span><span class="pm-text"><span class="pm-title">Messages</span><span class="pm-sub">Chat with other members</span></span><span class="pm-badge unread hidden" id="profileMenuMessagesBadge">0</span><span class="pm-arrow">›</span></button>
         <button type="button" class="profile-menu-item " id="profileTabComments" data-profile-page="comments"><span class="pm-ico">💬</span><span class="pm-text"><span class="pm-title">My Comments</span><span class="pm-sub">Comments you wrote</span></span><span class="pm-badge" id="profileMenuCommentsBadge">0</span><span class="pm-arrow">›</span></button>
         <button type="button" class="profile-menu-item " id="profileTabReplies" data-profile-page="replies"><span class="pm-ico">↩️</span><span class="pm-text"><span class="pm-title">Replies to me</span><span class="pm-sub">Who replied to your comments</span></span><span class="pm-badge" id="profileMenuRepliesBadge">0</span><span class="pm-arrow">›</span></button>
@@ -2065,7 +2137,11 @@ body.comments-sheet-locked{overflow:hidden}
           <input id="msgSearchInput" type="search" maxlength="80" placeholder="Type the exact name..." autocomplete="off" aria-label="Search members by name">
         </div>
         <div class="msg-list" id="msgSearchResults"></div>
-        <div class="msg-list" id="msgChatList" style="margin-top:8px"></div>
+        <button type="button" class="profile-menu-item" id="msgNewGroupBtn" style="margin-top:10px"><span class="pm-ico">👥</span><span class="pm-text"><span class="pm-title">New Group</span><span class="pm-sub">Chat together with friends</span></span><span class="pm-arrow">›</span></button>
+        <h4 class="msg-section-title" id="msgGroupsTitle">👥 Groups</h4>
+        <div class="msg-list" id="msgGroupList"></div>
+        <h4 class="msg-section-title">✉️ Chats</h4>
+        <div class="msg-list" id="msgChatList"></div>
         <div class="profile-msg" id="msgListMsg" role="status"></div>
       </div>
     </div>
@@ -2074,8 +2150,8 @@ body.comments-sheet-locked{overflow:hidden}
       <div class="msg-thread-head">
         <button type="button" class="profile-back" id="msgChatBack" aria-label="Back to messages">‹</button>
         <button type="button" class="msg-partner-btn" id="msgPartnerBtn" aria-label="View profile">
-          <span class="msg-avatar" id="msgChatAvatar">K</span>
-          <h3 id="msgChatName">KaiFlix User</h3>
+          <span class="avatar-wrap"><span class="msg-avatar" id="msgChatAvatar">K</span><span class="online-dot hidden" id="msgChatOnlineDot"></span></span>
+          <span class="msg-partner-text"><h3 id="msgChatName">KaiFlix User</h3><span class="msg-presence" id="msgChatPresence"></span></span>
           <span class="msg-partner-chev">›</span>
         </button>
       </div>
@@ -2098,6 +2174,7 @@ body.comments-sheet-locked{overflow:hidden}
       <div class="partner-hero">
         <div class="partner-avatar" id="msgPartnerAvatar">K</div>
         <h3 class="partner-name" id="msgPartnerName">KaiFlix User</h3>
+        <div class="partner-presence" id="msgPartnerPresence"></div>
         <div class="partner-joined" id="msgPartnerJoined"></div>
       </div>
       <div class="partner-actions">
@@ -2106,6 +2183,74 @@ body.comments-sheet-locked{overflow:hidden}
         <button type="button" class="danger" id="msgReportBtn">🚩 Report</button>
       </div>
       <div class="profile-msg" id="msgPartnerMsg" role="status"></div>
+    </div>
+
+
+    <div class="profile-page" id="profilePageNotifications">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>🔔 Notifications</h3>
+        <button type="button" class="msg-head-btn" id="notifMarkAll" style="margin-left:auto">Mark all read</button></div>
+      <div class="profile-section">
+        <div class="notif-list" id="notifList"></div>
+        <div class="profile-msg" id="notifMsg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="profile-page" id="profilePageGroupCreate">
+      <div class="profile-subhead"><button type="button" class="profile-back" id="groupCreateBack" aria-label="Back to messages">‹</button><h3>👥 New Group</h3></div>
+      <div class="profile-section">
+        <label for="groupNameInput">Group name</label>
+        <input id="groupNameInput" type="text" maxlength="60" placeholder="e.g. MCU Fans" autocomplete="off">
+        <label for="groupMemberSearch" style="margin-top:12px;display:block">Add members (exact name)</label>
+        <div class="msg-search-row">
+          <input id="groupMemberSearch" type="search" maxlength="80" placeholder="Type the exact name..." autocomplete="off" aria-label="Search members by exact name">
+        </div>
+        <div class="group-chip-row" id="groupMemberChips"></div>
+        <div class="msg-list" id="groupMemberResults"></div>
+        <button type="button" class="report-submit" id="groupCreateBtn" style="margin-top:14px">Create Group</button>
+        <div class="profile-msg" id="groupCreateMsg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="profile-page" id="profilePageGroupChat">
+      <div class="msg-thread-head">
+        <button type="button" class="profile-back" id="groupChatBack" aria-label="Back to messages">‹</button>
+        <button type="button" class="msg-partner-btn" id="groupInfoBtn" aria-label="Group info">
+          <span class="msg-avatar group-avatar" id="groupChatAvatar">👥</span>
+          <span class="msg-partner-text"><h3 id="groupChatName">Group</h3><span class="msg-presence" id="groupChatSub"></span></span>
+          <span class="msg-partner-chev">›</span>
+        </button>
+      </div>
+      <div class="msg-thread" id="groupThread"></div>
+      <div class="msg-reply-bar hidden" id="groupReplyBar">
+        <span class="rb-main"><span class="rb-title" id="groupReplyTitle">Replying</span><span class="rb-body" id="groupReplyBody"></span></span>
+        <button type="button" id="groupReplyCancel" aria-label="Cancel reply">✕</button>
+      </div>
+      <div class="msg-composer" id="groupComposer">
+        <textarea id="groupInput" maxlength="1000" rows="1" placeholder="Write a message..." aria-label="Write a group message"></textarea>
+        <button type="button" class="msg-send" id="groupSendBtn">Send</button>
+      </div>
+      <div class="msg-hint">Slide a message to reply ↩️</div>
+      <div class="profile-msg" id="groupChatMsg" role="status"></div>
+    </div>
+
+    <div class="profile-page" id="profilePageGroupInfo">
+      <div class="profile-subhead"><button type="button" class="profile-back" id="groupInfoBack" aria-label="Back to group chat">‹</button><h3>👥 Group Info</h3></div>
+      <div class="partner-hero">
+        <div class="partner-avatar group-avatar" id="groupInfoAvatar">👥</div>
+        <h3 class="partner-name" id="groupInfoName">Group</h3>
+        <div class="partner-joined" id="groupInfoCount"></div>
+      </div>
+      <h4 class="msg-section-title">Members</h4>
+      <div class="msg-list" id="groupMemberList"></div>
+      <label for="groupAddSearch" style="margin-top:14px;display:block">Add member (exact name)</label>
+      <div class="msg-search-row">
+        <input id="groupAddSearch" type="search" maxlength="80" placeholder="Type the exact name..." autocomplete="off" aria-label="Search member to add by exact name">
+      </div>
+      <div class="msg-list" id="groupAddResults"></div>
+      <div class="partner-actions">
+        <button type="button" class="danger" id="groupLeaveBtn">🚪 Leave Group</button>
+      </div>
+      <div class="profile-msg" id="groupInfoMsg" role="status"></div>
     </div>
 
     <div class="profile-page" id="profilePageDelete">
@@ -5849,6 +5994,8 @@ async function onLoggedIn(user) {
   renderAuthModal();
   if (window.__kfThemeMemberState) window.__kfThemeMemberState(true);
   await mergeServerLists();
+  refreshNotifUnread();
+  renderNotifBadges();
 }
 
 function setAuthMode(mode) {
@@ -5942,6 +6089,7 @@ async function initAccount() {
       if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
       if (window.__kfThemeMemberState) window.__kfThemeMemberState(true);
       await mergeServerLists();
+      if (window.__kfRefreshNotifUnread) window.__kfRefreshNotifUnread();
     } else if (window.__kfThemeMemberState) {
       window.__kfThemeMemberState(false);
     }
@@ -6243,6 +6391,8 @@ const PROFILE_PAGE_TITLES = {
   replies: "↩️ Replies to me", theme: "🎨 Theme",
   name: "✏️ Change Name", password: "🔑 Password",
   messages: "✉️ Messages", chat: "✉️ Messages", partner: "👤 Profile",
+  notifications: "🔔 Notifications", groupCreate: "👥 New Group",
+  groupChat: "👥 Group", groupInfo: "👥 Group Info",
   delete: "⚠️ Delete Account",
 };
 function showProfilePage(page, back) {
@@ -6259,14 +6409,17 @@ function showProfilePage(page, back) {
   const box = document.querySelector(".profile-box");
   if (box) box.scrollTop = 0;
   const modal = profileEl("profileModal");
-  if (modal) modal.classList.toggle("chat-open", page === "chat" || page === "partner");
-  if (box) box.classList.toggle("chat-open", page === "chat" || page === "partner");
+  const chatLike = page === "chat" || page === "partner" || page === "groupChat";
+  if (modal) modal.classList.toggle("chat-open", chatLike);
+  if (box) box.classList.toggle("chat-open", chatLike);
   if (page !== "chat" && page !== "partner") clearMsgReply();
   if (page === "delete") {
     profileEl("profileDeleteBox").classList.remove("hidden");
   }
-  if (page === "messages" || page === "chat" || page === "partner") startMsgPolling();
+  if (page === "messages" || page === "chat" || page === "partner" ||
+      page === "groupChat" || page === "notifications") startMsgPolling();
   if (page === "messages") loadMsgChats();
+  if (page === "notifications") loadNotifications();
 }
 document.querySelectorAll("[data-profile-page]").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -6287,6 +6440,9 @@ document.addEventListener("keydown", event => {
   if (event.key !== "Escape" ||
       profileEl("profileModal").classList.contains("hidden")) return;
   if (profilePage === "partner") showProfilePage("chat", true);
+  else if (profilePage === "groupInfo") showProfilePage("groupChat", true);
+  else if (profilePage === "groupCreate") { showProfilePage("messages", true); loadMsgChats(); }
+  else if (profilePage === "groupChat") { showProfilePage("messages", true); loadMsgChats(); }
   else if (profilePage === "chat") { showProfilePage("messages", true); loadMsgChats(); }
   else if (profilePage !== "home") showProfilePage("home", true);
   else closeProfile();
@@ -6344,8 +6500,17 @@ function msgChatItem(other, lastBody, lastMine, lastAt, unread) {
   btn.type = "button";
   btn.className = "msg-chat-item";
   const avatar = document.createElement("span");
-  avatar.className = "msg-avatar";
-  avatar.textContent = msgAvatarText(other.name);
+  avatar.className = "avatar-wrap";
+  const avatarInner = document.createElement("span");
+  avatarInner.className = "msg-avatar" + (other.isGroup ? " group-avatar" : "");
+  avatarInner.textContent = other.isGroup ? "👥" : msgAvatarText(other.name);
+  avatar.appendChild(avatarInner);
+  if (other.online) {
+    const dot = document.createElement("span");
+    dot.className = "online-dot";
+    dot.title = "Active now";
+    avatar.appendChild(dot);
+  }
   const main = document.createElement("span");
   main.className = "msg-chat-main";
   const top = document.createElement("span");
@@ -6371,12 +6536,22 @@ function msgChatItem(other, lastBody, lastMine, lastAt, unread) {
     dot.textContent = unread > 99 ? "99+" : unread;
     btn.appendChild(dot);
   }
-  btn.addEventListener("click", () => openMsgChat(other));
+  if (!other.noOpen) btn.addEventListener("click", () =>
+    other.isGroup ? openGroupChat(other) : openMsgChat(other));
   btn.dataset.otherId = other.id;
   btn._kfLast = last; btn._kfTime = time;
   return btn;
 }
 function updateMsgChatItem(btn, c) {
+  const wrap = btn.querySelector(".avatar-wrap");
+  if (wrap) {
+    let od = wrap.querySelector(".online-dot");
+    if (c.other && c.other.online && !od) {
+      od = document.createElement("span");
+      od.className = "online-dot"; od.title = "Active now";
+      wrap.appendChild(od);
+    } else if (od && !(c.other && c.other.online)) od.remove();
+  }
   const lastText = c.last_body
     ? ((c.last_mine ? "You: " : "") + c.last_body)
     : "Tap to start chatting";
@@ -6402,6 +6577,7 @@ function updateMsgChatItem(btn, c) {
 async function loadMsgChats() {
   const list = msgEl("msgChatList");
   if (!list) return;
+  loadGroupChats();
   try {
     const data = await authApi("/api/messages/conversations");
     msgUnreadTotal = data.unread_total || 0;
@@ -6671,10 +6847,23 @@ function renderMsgThread(serverMessages) {
     });
   }
 }
+function presenceText(other) {
+  if (!other) return "";
+  if (other.online) return "🟢 Active now";
+  if (other.last_seen_at) return "Active " + commentTimeAgo(other.last_seen_at);
+  return "";
+}
 function renderMsgChatState(data) {
   msgChatOther = data.other;
   msgEl("msgChatName").textContent = data.other.name || "KaiFlix User";
   msgEl("msgChatAvatar").textContent = msgAvatarText(data.other.name);
+  const pres = msgEl("msgChatPresence");
+  if (pres) {
+    pres.textContent = presenceText(data.other);
+    pres.classList.toggle("on", Boolean(data.other.online));
+  }
+  const odot = msgEl("msgChatOnlineDot");
+  if (odot) odot.classList.toggle("hidden", !data.other.online);
   renderMsgPartner(data.other);
   const blockBtn = msgEl("msgBlockBtn");
   blockBtn.textContent = data.blocked_by_me ? "✅ Unblock" : "🚫 Block";
@@ -6725,7 +6914,9 @@ function msgPollTick() {
   if (msgEl("profileModal").classList.contains("hidden")) return;
   if (!document.hidden) {
     if (profilePage === "chat" || profilePage === "partner") loadMsgThread(true);
+    else if (profilePage === "groupChat") loadGroupThread(true);
     else if (profilePage === "messages") loadMsgChats();
+    else if (profilePage === "notifications") loadNotifications(true);
     else refreshMsgUnread();
   }
   startMsgPolling();
@@ -6733,7 +6924,8 @@ function msgPollTick() {
 function startMsgPolling() {
   stopMsgPolling();
   if (msgEl("profileModal").classList.contains("hidden")) return;
-  const delay = (profilePage === "chat" || profilePage === "partner") ? MSG_POLL.chat
+  const delay = (profilePage === "chat" || profilePage === "partner" ||
+      profilePage === "groupChat") ? MSG_POLL.chat
     : profilePage === "messages" ? MSG_POLL.list : MSG_POLL.unread;
   msgPollTimer = setTimeout(msgPollTick, delay);
 }
@@ -6758,6 +6950,11 @@ function renderMsgPartner(other) {
       "KaiFlix member since " + d.toLocaleDateString(undefined,
         { month: "long", year: "numeric" });
   } else joinedEl.textContent = "KaiFlix member";
+  const pres = msgEl("msgPartnerPresence");
+  if (pres) {
+    pres.textContent = presenceText(other);
+    pres.classList.toggle("on", Boolean(other.online));
+  }
 }
 async function openMsgChat(other) {
   msgChatOther = other;
@@ -6924,6 +7121,662 @@ async function reportMsgUser(messageId) {
   if (partnerMsg) partnerMsg.addEventListener("click", () =>
     showProfilePage("chat", true));
 })();
+
+/* ---------- NOTIFICATIONS + ONLINE + GROUP CHAT ---------- */
+let notifUnreadTotal = 0;
+let notifSig = "";
+function renderNotifBadges() {
+  const label = notifUnreadTotal > 99 ? "99+" : notifUnreadTotal;
+  [["bellBadge"], ["menuBellBadge"], ["profileMenuNotifBadge"]].forEach(([id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = label;
+    el.classList.toggle("hidden", !notifUnreadTotal);
+    if (id === "menuBellBadge") el.hidden = !notifUnreadTotal;
+  });
+  const bell = document.getElementById("bellBtn");
+  if (bell) bell.hidden = !currentAccount;
+  const menuItem = document.getElementById("menuNotifications");
+  if (menuItem) menuItem.hidden = !currentAccount;
+}
+async function refreshNotifUnread() {
+  if (!currentAccount) { notifUnreadTotal = 0; renderNotifBadges(); return; }
+  try {
+    const data = await authApi("/api/notifications");
+    notifUnreadTotal = data.unread_total || 0;
+  } catch (error) { /* keep last known */ }
+  renderNotifBadges();
+}
+const NOTIF_ICONS = { comment_reply: "↩️", reaction: "❤️", message: "✉️",
+  group_message: "👥", group_added: "👥", request_added: "🎉" };
+async function loadNotifications(silent) {
+  const list = msgEl("notifList");
+  if (!list || !currentAccount) return;
+  try {
+    const data = await authApi("/api/notifications");
+    notifUnreadTotal = data.unread_total || 0;
+    renderNotifBadges();
+    const items = Array.isArray(data.notifications) ? data.notifications : [];
+    const sig = JSON.stringify(items.map(n => [n.id, n.read]));
+    if (silent && sig === notifSig && list.children.length) return;
+    notifSig = sig;
+    list.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "profile-empty";
+      empty.textContent = "No notifications yet. Replies, messages and updates will show here. 🔔";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach(n => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "notif-item" + (n.read ? "" : " unread");
+      btn.dataset.notifId = n.id;
+      const ico = document.createElement("span");
+      ico.className = "notif-ico";
+      ico.textContent = NOTIF_ICONS[n.type] || "🔔";
+      const main = document.createElement("span");
+      main.className = "notif-main";
+      const text = document.createElement("span");
+      text.className = "notif-text";
+      text.textContent = n.text;
+      const time = document.createElement("span");
+      time.className = "notif-time";
+      time.textContent = commentTimeAgo(n.created_at);
+      main.append(text, time);
+      btn.append(ico, main);
+      if (!n.read) {
+        const dot = document.createElement("span");
+        dot.className = "notif-dot";
+        btn.appendChild(dot);
+      }
+      btn.addEventListener("click", () => openNotification(n));
+      list.appendChild(btn);
+    });
+  } catch (error) {
+    if (!silent) profileMsg("notifMsg", error.message || "Could not load notifications.");
+  }
+}
+async function openNotification(n) {
+  try {
+    const data = await authApi("/api/notifications/read", {
+      method: "POST", body: JSON.stringify({ id: n.id }) });
+    notifUnreadTotal = data.unread_total || 0;
+    renderNotifBadges();
+  } catch (error) { /* navigation still happens */ }
+  notifSig = "";
+  if ((n.type === "comment_reply" || n.type === "reaction") && n.title_id) {
+    openTitleAndComments(n.title_id, n.comment_id);
+  } else if (n.type === "message" && n.actor) {
+    showProfilePage("chat", false);
+    openMsgChat({ id: n.actor.id, name: n.actor.name });
+  } else if ((n.type === "group_message" || n.type === "group_added") && n.group_id) {
+    openGroupChat({ id: n.group_id, name: "Group", isGroup: true });
+  } else if (n.type === "request_added" && n.title_id) {
+    closeProfile();
+    openTitle(n.title_id);
+  } else {
+    loadNotifications();
+  }
+}
+function openNotifications() {
+  if (!currentAccount) { openAuth(); return; }
+  closeAuth();
+  if (msgEl("profileModal").classList.contains("hidden")) {
+    openProfile();
+  }
+  showProfilePage("notifications", false);
+}
+window.__kfOpenNotifications = openNotifications;
+(function initNotifications() {
+  const bell = document.getElementById("bellBtn");
+  if (bell) bell.addEventListener("click", openNotifications);
+  const markAll = msgEl("notifMarkAll");
+  if (markAll) markAll.addEventListener("click", async () => {
+    try {
+      const data = await authApi("/api/notifications/read", {
+        method: "POST", body: JSON.stringify({ all: true }) });
+      notifUnreadTotal = data.unread_total || 0;
+      renderNotifBadges();
+      notifSig = "";
+      loadNotifications();
+    } catch (error) {
+      profileMsg("notifMsg", error.message || "Could not mark as read.");
+    }
+  });
+  // Heartbeat keeps "Active now" honest; bell badge refreshes with it.
+  setInterval(() => {
+    if (!currentAccount || document.hidden) return;
+    authApi("/api/user/heartbeat", { method: "POST", body: "{}" })
+      .catch(() => {});
+    refreshNotifUnread();
+  }, 30000);
+  setInterval(() => {
+    if (!currentAccount || document.hidden) return;
+    refreshNotifUnread();
+  }, 15000);
+  renderNotifBadges();
+  refreshNotifUnread();
+})();
+
+/* Group chat */
+let groupCurrent = null;
+let groupMembersCache = [];
+let groupReplyTo = null;
+let groupPending = [];
+let groupServerMessages = [];
+let groupThreadSig = "";
+let groupChatsSig = "";
+let groupBubbleEls = new Map();
+let groupCreateMembers = [];
+
+async function loadGroupChats() {
+  const list = msgEl("msgGroupList");
+  if (!list || !currentAccount) return;
+  try {
+    const data = await authApi("/api/messages/groups");
+    const groups = Array.isArray(data.groups) ? data.groups : [];
+    const sig = JSON.stringify(groups);
+    if (sig === groupChatsSig && list.children.length) return;
+    groupChatsSig = sig;
+    list.replaceChildren();
+    if (!groups.length) {
+      const empty = document.createElement("div");
+      empty.className = "profile-empty";
+      empty.textContent = "No groups yet. Tap New Group to chat with friends together. 👥";
+      list.appendChild(empty);
+      return;
+    }
+    groups.forEach(g => {
+      const last = g.last_body
+        ? ((g.last_mine ? "You: " : (g.last_sender_name ? g.last_sender_name + ": " : "")) + g.last_body)
+        : g.member_count + " members";
+      list.appendChild(msgChatItem(
+        { id: g.id, name: g.name, isGroup: true },
+        last, false, g.last_at, g.unread));
+    });
+  } catch (error) { /* chat list error already shown */ }
+}
+function clearGroupReply() {
+  groupReplyTo = null;
+  const bar = msgEl("groupReplyBar");
+  if (bar) bar.classList.add("hidden");
+}
+function setGroupReply(m) {
+  if (!m || !m.id) return;
+  groupReplyTo = { id: m.id, body: m.body || "",
+    name: m.mine ? "You" : ((m.sender && m.sender.name) || "KaiFlix User") };
+  msgEl("groupReplyTitle").textContent = "↩️ Replying to " + groupReplyTo.name;
+  msgEl("groupReplyBody").textContent = groupReplyTo.body;
+  msgEl("groupReplyBar").classList.remove("hidden");
+  msgEl("groupInput").focus();
+}
+function attachGroupSwipe(bubble, m) {
+  const ico = document.createElement("span");
+  ico.className = "msg-reply-ico";
+  ico.textContent = "↩️";
+  bubble.appendChild(ico);
+  let startX = 0, startY = 0, dx = 0, dragging = false, decided = false;
+  bubble.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    startX = event.clientX; startY = event.clientY;
+    dx = 0; dragging = true; decided = false;
+  });
+  bubble.addEventListener("pointermove", event => {
+    if (!dragging) return;
+    const mx = event.clientX - startX, my = event.clientY - startY;
+    if (!decided) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      decided = true;
+      if (Math.abs(my) > Math.abs(mx)) { dragging = false; return; }
+      bubble.classList.add("swiping");
+      try { bubble.setPointerCapture(event.pointerId); } catch (e) {}
+    }
+    dx = Math.max(0, Math.min(mx, 90));
+    bubble.style.transform = "translateX(" + dx + "px)";
+    ico.style.opacity = Math.min(1, dx / 55);
+    bubble.classList.toggle("swipe-ready", dx >= 55);
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    const ready = dx >= 55;
+    bubble.classList.remove("swiping", "swipe-ready");
+    bubble.style.transition = "transform .25s cubic-bezier(.22,1,.36,1)";
+    bubble.style.transform = "";
+    ico.style.opacity = 0;
+    setTimeout(() => { bubble.style.transition = ""; }, 260);
+    if (ready) setGroupReply(m);
+    dx = 0;
+  };
+  bubble.addEventListener("pointerup", end);
+  bubble.addEventListener("pointercancel", end);
+  bubble.addEventListener("contextmenu", event => {
+    event.preventDefault(); setGroupReply(m);
+  });
+}
+function createGroupBubble(m, animate) {
+  const bubble = document.createElement("div");
+  bubble.className = "msg-bubble" + (m.mine ? " mine" : "") +
+    (m.pending ? " pending" : "") + (animate ? " msg-new" : "");
+  bubble.dataset.messageId = m.id;
+  if (!m.mine && m.sender) {
+    const who = document.createElement("span");
+    who.className = "msg-sender-name";
+    who.textContent = m.sender.name || "KaiFlix User";
+    bubble.appendChild(who);
+  }
+  if (m.reply_to) {
+    const quote = document.createElement("span");
+    quote.className = "msg-quote";
+    const qName = document.createElement("b");
+    qName.textContent = m.reply_to.mine ? "You"
+      : (m.reply_to.sender_name || "KaiFlix User");
+    const qBody = document.createElement("span");
+    qBody.textContent = m.reply_to.body || "";
+    quote.append(qName, qBody);
+    bubble.appendChild(quote);
+  }
+  const text = document.createElement("span");
+  text.textContent = m.body;
+  const meta = document.createElement("span");
+  meta.className = "msg-meta";
+  bubble.append(text, meta);
+  bubble._kfMeta = meta;
+  if (animate) bubble.addEventListener("animationend",
+    () => bubble.classList.remove("msg-new"), { once: true });
+  return bubble;
+}
+function updateGroupBubble(bubble, m) {
+  bubble.classList.toggle("pending", Boolean(m.pending));
+  const metaText = m.pending ? "Sending…"
+    : commentTimeAgo(m.created_at) + (m.mine ? " · Sent" : "");
+  if (bubble._kfMeta.textContent !== metaText) {
+    bubble._kfMeta.textContent = metaText;
+  }
+  if (!m.pending && !bubble._kfSwipe) {
+    bubble._kfSwipe = true;
+    attachGroupSwipe(bubble, m);
+    if (!m.mine) {
+      const report = document.createElement("button");
+      report.type = "button";
+      report.className = "msg-report hidden";
+      report.textContent = "🚩 Report this message";
+      report.addEventListener("click", event => {
+        event.stopPropagation();
+        reportGroupMessage(m);
+      });
+      bubble.appendChild(report);
+      bubble.title = "Tap to report";
+      bubble.addEventListener("click", () =>
+        report.classList.toggle("hidden"));
+    }
+  }
+}
+function renderGroupThread(serverMessages) {
+  const thread = msgEl("groupThread");
+  groupServerMessages = Array.isArray(serverMessages) ? serverMessages : [];
+  // Reconcile optimistic bubbles with their server copies.
+  groupPending = groupPending.filter(pend => {
+    const hit = groupServerMessages.find(m => m.mine && m.body === pend.body &&
+      ((m.reply_to && m.reply_to.id) || null) ===
+        ((pend.reply_to && pend.reply_to.id) || null) &&
+      !groupBubbleEls.has(String(m.id)));
+    if (hit) {
+      const el = groupBubbleEls.get(String(pend.id));
+      if (el) {
+        groupBubbleEls.delete(String(pend.id));
+        el.dataset.messageId = hit.id;
+        el.classList.remove("pending");
+        groupBubbleEls.set(String(hit.id), el);
+      }
+      return false;
+    }
+    return true;
+  });
+  const messages = groupServerMessages.concat(groupPending);
+  const sig = (groupCurrent ? groupCurrent.id : 0) + "|" +
+    messages.map(m => m.id + (m.pending ? ":p" : "")).join(",");
+  if (sig === groupThreadSig && thread.children.length) return;
+  const nearBottom = thread.scrollHeight - thread.scrollTop -
+    thread.clientHeight < 140;
+  const hadBubbles = thread.querySelector(".msg-bubble") !== null;
+  groupThreadSig = sig;
+  if (!messages.length) {
+    groupBubbleEls.clear();
+    if (!thread.querySelector(".profile-empty")) {
+      thread.replaceChildren();
+      const empty = document.createElement("div");
+      empty.className = "profile-empty";
+      empty.textContent = "No messages yet. Say hello to the group! 👋";
+      thread.appendChild(empty);
+    }
+    return;
+  }
+  const placeholder = thread.querySelector(".profile-empty");
+  if (placeholder) placeholder.remove();
+  const seenKeys = new Set();
+  let added = 0;
+  messages.forEach((m, idx) => {
+    const key = String(m.id);
+    seenKeys.add(key);
+    let bubble = groupBubbleEls.get(key);
+    if (!bubble) {
+      bubble = createGroupBubble(m, hadBubbles || Boolean(m.pending));
+      groupBubbleEls.set(key, bubble);
+      added++;
+    }
+    updateGroupBubble(bubble, m);
+    if (thread.children[idx] !== bubble) {
+      thread.insertBefore(bubble, thread.children[idx] || null);
+    }
+  });
+  groupBubbleEls.forEach((bubble, key) => {
+    if (!seenKeys.has(key)) { bubble.remove(); groupBubbleEls.delete(key); }
+  });
+  if (added && (!hadBubbles || nearBottom || groupPending.length)) {
+    requestAnimationFrame(() => {
+      thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    });
+  }
+}
+function renderGroupHead(data) {
+  groupCurrent = data.group;
+  groupMembersCache = Array.isArray(data.members) ? data.members : [];
+  msgEl("groupChatName").textContent = data.group.name;
+  const onlineCount = groupMembersCache.filter(m => m.online).length;
+  msgEl("groupChatSub").textContent =
+    data.group.member_count + " members" +
+    (onlineCount ? " · 🟢 " + onlineCount + " active" : "");
+  msgEl("groupChatSub").classList.toggle("on", onlineCount > 0);
+  renderGroupInfo();
+}
+function renderGroupInfo() {
+  if (!groupCurrent) return;
+  msgEl("groupInfoName").textContent = groupCurrent.name;
+  msgEl("groupInfoCount").textContent =
+    groupMembersCache.length + " members";
+  const list = msgEl("groupMemberList");
+  list.replaceChildren();
+  groupMembersCache.forEach(m => {
+    const row = document.createElement("div");
+    row.className = "member-row";
+    const wrap = document.createElement("span");
+    wrap.className = "avatar-wrap";
+    const avatar = document.createElement("span");
+    avatar.className = "msg-avatar";
+    avatar.textContent = msgAvatarText(m.name);
+    wrap.appendChild(avatar);
+    if (m.online) {
+      const dot = document.createElement("span");
+      dot.className = "online-dot";
+      dot.title = "Active now";
+      wrap.appendChild(dot);
+    }
+    const main = document.createElement("span");
+    main.className = "msg-chat-main";
+    const name = document.createElement("span");
+    name.className = "msg-chat-name";
+    name.textContent = m.name + (m.creator ? " 👑" : "") +
+      (currentAccount && m.id === currentAccount.id ? " (You)" : "");
+    const pres = document.createElement("span");
+    pres.className = "msg-presence" + (m.online ? " on" : "");
+    pres.style.display = "block";
+    pres.textContent = presenceText(m) || "KaiFlix member";
+    main.append(name, pres);
+    row.append(wrap, main);
+    list.appendChild(row);
+  });
+}
+async function loadGroupThread(silent) {
+  if (!groupCurrent) return;
+  try {
+    const data = await authApi("/api/messages/groups/" + groupCurrent.id);
+    const input = msgEl("groupInput");
+    const keepFocus = document.activeElement === input;
+    renderGroupHead(data);
+    renderGroupThread(data.messages);
+    if (keepFocus) input.focus();
+    refreshMsgUnread();
+  } catch (error) {
+    if (!silent) profileMsg("groupChatMsg", error.message || "Could not load group.");
+  }
+}
+async function openGroupChat(group) {
+  groupCurrent = { id: group.id, name: group.name };
+  groupServerMessages = [];
+  groupPending = [];
+  groupThreadSig = "";
+  groupBubbleEls.clear();
+  msgEl("groupThread").replaceChildren();
+  clearGroupReply();
+  profileMsg("groupChatMsg", "");
+  msgEl("groupInput").value = "";
+  msgEl("groupChatName").textContent = group.name || "Group";
+  if (msgEl("profileModal").classList.contains("hidden")) openProfile();
+  showProfilePage("groupChat", false);
+  await loadGroupThread(false);
+}
+async function sendGroupMsg() {
+  if (!groupCurrent) return;
+  const input = msgEl("groupInput");
+  const text = input.value.trim();
+  if (!text) return;
+  const groupId = groupCurrent.id;
+  const reply = groupReplyTo
+    ? { id: groupReplyTo.id, body: groupReplyTo.body,
+        sender_name: groupReplyTo.name,
+        mine: groupReplyTo.name === "You" } : null;
+  const pend = { id: "gtmp-" + Date.now() + "-" +
+      Math.random().toString(36).slice(2, 8),
+    body: text, created_at: new Date().toISOString(), mine: true,
+    pending: true, sender: { id: currentAccount.id, name: currentAccount.name },
+    reply_to: reply };
+  groupPending.push(pend);
+  input.value = "";
+  clearGroupReply();
+  profileMsg("groupChatMsg", "");
+  renderGroupThread(groupServerMessages);
+  input.focus();
+  try {
+    const data = await authApi("/api/messages/groups/" + groupId, {
+      method: "POST",
+      body: JSON.stringify({ body: text,
+        reply_to_id: reply ? reply.id : null }) });
+    groupPending = groupPending.filter(x => x !== pend);
+    if (data && data.message &&
+        !groupServerMessages.some(m => m.id === data.message.id)) {
+      const el = groupBubbleEls.get(String(pend.id));
+      if (el) {
+        groupBubbleEls.delete(String(pend.id));
+        el.dataset.messageId = data.message.id;
+        el.classList.remove("pending");
+        groupBubbleEls.set(String(data.message.id), el);
+      }
+      groupServerMessages = groupServerMessages.concat([data.message]);
+    }
+    if (groupCurrent && groupCurrent.id === groupId) {
+      renderGroupThread(groupServerMessages);
+      loadGroupThread(true);
+    }
+  } catch (error) {
+    groupPending = groupPending.filter(x => x !== pend);
+    if (groupCurrent && groupCurrent.id === groupId) {
+      renderGroupThread(groupServerMessages);
+      if (!input.value) input.value = text;
+    }
+    profileMsg("groupChatMsg", error.message || "Could not send message.");
+  } finally {
+    input.focus();
+  }
+}
+async function reportGroupMessage(m) {
+  if (!groupCurrent || !m.sender) return;
+  const reason = window.prompt(
+    "Report this group message to the admin? You can write a reason (optional):", "");
+  if (reason === null) return;
+  try {
+    await authApi("/api/messages/report", {
+      method: "POST",
+      body: JSON.stringify({ user_id: m.sender.id, message_id: m.id,
+        group_id: groupCurrent.id, reason: reason.trim() }) });
+    profileMsg("groupChatMsg", "✅ Reported. The admin will check it.", true);
+  } catch (error) {
+    profileMsg("groupChatMsg", error.message || "Could not report.");
+  }
+}
+function renderGroupCreateChips() {
+  const row = msgEl("groupMemberChips");
+  row.replaceChildren();
+  groupCreateMembers.forEach(m => {
+    const chip = document.createElement("span");
+    chip.className = "group-chip";
+    const label = document.createElement("span");
+    label.textContent = (m.online ? "🟢 " : "") + m.name;
+    const x = document.createElement("button");
+    x.type = "button";
+    x.textContent = "✕";
+    x.setAttribute("aria-label", "Remove " + m.name);
+    x.addEventListener("click", () => {
+      groupCreateMembers = groupCreateMembers.filter(y => y.id !== m.id);
+      renderGroupCreateChips();
+    });
+    chip.append(label, x);
+    row.appendChild(chip);
+  });
+}
+async function searchExactMember(inputId, resultsId, onPick) {
+  const input = msgEl(inputId);
+  const results = msgEl(resultsId);
+  const q = input.value.trim();
+  if (!q) { results.replaceChildren(); return; }
+  try {
+    const data = await authApi("/api/messages/search?q=" + encodeURIComponent(q));
+    results.replaceChildren();
+    const users = Array.isArray(data.users) ? data.users : [];
+    if (!users.length) {
+      const empty = document.createElement("div");
+      empty.className = "profile-empty";
+      empty.textContent = "No member found. Type the exact name.";
+      results.appendChild(empty);
+      return;
+    }
+    users.forEach(u => {
+      const item = msgChatItem({ ...u, noOpen: true },
+        presenceText(u) || "Tap to add", false, null, 0);
+      item.addEventListener("click", () => onPick(u), { once: true });
+      results.appendChild(item);
+    });
+  } catch (error) { /* search is best-effort */ }
+}
+(function initGroups() {
+  const newBtn = msgEl("msgNewGroupBtn");
+  if (newBtn) newBtn.addEventListener("click", () => {
+    groupCreateMembers = [];
+    renderGroupCreateChips();
+    msgEl("groupNameInput").value = "";
+    msgEl("groupMemberSearch").value = "";
+    msgEl("groupMemberResults").replaceChildren();
+    profileMsg("groupCreateMsg", "");
+    showProfilePage("groupCreate", false);
+  });
+  const createBack = msgEl("groupCreateBack");
+  if (createBack) createBack.addEventListener("click", () => {
+    showProfilePage("messages", true); loadMsgChats();
+  });
+  let searchTimer = null;
+  const memberSearch = msgEl("groupMemberSearch");
+  if (memberSearch) memberSearch.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() =>
+      searchExactMember("groupMemberSearch", "groupMemberResults", u => {
+        if (!groupCreateMembers.some(m => m.id === u.id)) {
+          groupCreateMembers.push(u);
+          renderGroupCreateChips();
+        }
+        memberSearch.value = "";
+        msgEl("groupMemberResults").replaceChildren();
+      }), 300);
+  });
+  const createBtn = msgEl("groupCreateBtn");
+  if (createBtn) createBtn.addEventListener("click", async () => {
+    const name = msgEl("groupNameInput").value.trim();
+    profileMsg("groupCreateMsg", "");
+    createBtn.disabled = true;
+    try {
+      const data = await authApi("/api/messages/groups", {
+        method: "POST",
+        body: JSON.stringify({ name,
+          member_ids: groupCreateMembers.map(m => m.id) }) });
+      groupChatsSig = "";
+      await openGroupChat({ id: data.group.id, name: data.group.name, isGroup: true });
+    } catch (error) {
+      profileMsg("groupCreateMsg", error.message || "Could not create group.");
+    } finally { createBtn.disabled = false; }
+  });
+  const chatBack = msgEl("groupChatBack");
+  if (chatBack) chatBack.addEventListener("click", () => {
+    showProfilePage("messages", true); loadMsgChats();
+  });
+  const send = msgEl("groupSendBtn");
+  if (send) send.addEventListener("click", sendGroupMsg);
+  const input = msgEl("groupInput");
+  if (input) input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendGroupMsg();
+    }
+  });
+  const replyCancel = msgEl("groupReplyCancel");
+  if (replyCancel) replyCancel.addEventListener("click", clearGroupReply);
+  const infoBtn = msgEl("groupInfoBtn");
+  if (infoBtn) infoBtn.addEventListener("click", () => {
+    renderGroupInfo();
+    profileMsg("groupInfoMsg", "");
+    showProfilePage("groupInfo", false);
+  });
+  const infoBack = msgEl("groupInfoBack");
+  if (infoBack) infoBack.addEventListener("click", () =>
+    showProfilePage("groupChat", true));
+  let addTimer = null;
+  const addSearch = msgEl("groupAddSearch");
+  if (addSearch) addSearch.addEventListener("input", () => {
+    clearTimeout(addTimer);
+    addTimer = setTimeout(() =>
+      searchExactMember("groupAddSearch", "groupAddResults", async u => {
+        try {
+          await authApi("/api/messages/groups/" + groupCurrent.id + "/members", {
+            method: "POST", body: JSON.stringify({ user_id: u.id }) });
+          addSearch.value = "";
+          msgEl("groupAddResults").replaceChildren();
+          profileMsg("groupInfoMsg", "✅ " + u.name + " added to the group.", true);
+          loadGroupThread(true);
+        } catch (error) {
+          profileMsg("groupInfoMsg", error.message || "Could not add member.");
+        }
+      }), 300);
+  });
+  const leaveBtn = msgEl("groupLeaveBtn");
+  if (leaveBtn) leaveBtn.addEventListener("click", async () => {
+    if (!groupCurrent) return;
+    if (!window.confirm("Leave “" + groupCurrent.name + "”?")) return;
+    leaveBtn.disabled = true;
+    try {
+      await authApi("/api/messages/groups/" + groupCurrent.id + "/leave",
+        { method: "POST", body: "{}" });
+      groupCurrent = null;
+      groupChatsSig = "";
+      showProfilePage("messages", true);
+      loadMsgChats();
+    } catch (error) {
+      profileMsg("groupInfoMsg", error.message || "Could not leave group.");
+    } finally { leaveBtn.disabled = false; }
+  });
+})();
+window.__kfOpenGroupChat = openGroupChat;
+window.__kfRefreshNotifUnread = refreshNotifUnread;
+
 window.__kfRefreshMsgUnread = refreshMsgUnread;
 window.__kfOpenMsgChat = openMsgChat;
 const profileOpenBtn = document.getElementById("authOpenProfile");
@@ -7130,6 +7983,11 @@ initAccount();
   menu.querySelector("[data-menu-upcoming]").addEventListener("click", event => {
     closeMenu();
     openUpcoming(event);
+  });
+  const notifItem = menu.querySelector("[data-menu-notifications]");
+  if (notifItem) notifItem.addEventListener("click", () => {
+    closeMenu();
+    if (window.__kfOpenNotifications) window.__kfOpenNotifications();
   });
   menu.querySelector("[data-menu-request]").addEventListener("click", () => {
     closeMenu();

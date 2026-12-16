@@ -3686,6 +3686,7 @@ $("backfillStart").addEventListener("click",async()=>{
         (r.reported.banned?'<span class="badge">🚫 Banned</span>':"")+
         '<div class="hint">'+esc(r.reported.email)+'</div>'+
         '<div class="hint">Reported by '+esc(r.reporter.name)+' ('+esc(r.reporter.email)+') · '+esc(when(r.reported_at))+'</div>'+
+        (r.group_name?'<div class="hint">👥 Group: '+esc(r.group_name)+'</div>':"")+
         (r.reason?'<div class="hint">Reason: '+esc(r.reason)+'</div>':"")+
         (r.message_body
           ? '<div class="comment-body" style="margin-top:8px">💬 Reported message: “'+esc(r.message_body)+'”</div>'

@@ -1677,6 +1677,12 @@ function userDeletionStatements(env, id) {
     env.DB.prepare("DELETE FROM comment_reports WHERE comment_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
     env.DB.prepare("DELETE FROM comments WHERE parent_id IN (SELECT id FROM comments WHERE user_id = ?)").bind(id),
     env.DB.prepare("DELETE FROM comments WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM notifications WHERE user_id = ? OR actor_id = ?").bind(id, id),
+    env.DB.prepare("DELETE FROM group_messages WHERE group_id IN (SELECT id FROM groups WHERE created_by = ?)").bind(id),
+    env.DB.prepare("DELETE FROM group_members WHERE group_id IN (SELECT id FROM groups WHERE created_by = ?)").bind(id),
+    env.DB.prepare("DELETE FROM groups WHERE created_by = ?").bind(id),
+    env.DB.prepare("DELETE FROM group_messages WHERE sender_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM group_members WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM message_reports WHERE reporter_id = ? OR reported_user_id = ?").bind(id, id),
     env.DB.prepare("DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?").bind(id, id),
     env.DB.prepare("DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE user_a = ? OR user_b = ?)").bind(id, id),
@@ -1944,6 +1950,105 @@ async function handleAdminBlockedEmail(request, env, path) {
   return privateJson({ success: true, unblocked: true });
 }
 
+
+/* ---------- NOTIFICATIONS + ONLINE STATUS ---------- */
+// Online = heartbeat (or any messenger/notification call) in last 90s.
+function presenceFields(lastSeen) {
+  if (!lastSeen) return { online: false, last_seen_at: null };
+  const t = Date.parse(String(lastSeen).replace(" ", "T") + "Z");
+  return {
+    online: Number.isFinite(t) && (Date.now() - t) < 90 * 1000,
+    last_seen_at: lastSeen,
+  };
+}
+async function touchPresence(env, userId) {
+  try {
+    await env.DB.prepare(
+      "UPDATE users SET last_seen_at = datetime('now') WHERE id = ?"
+    ).bind(userId).run();
+  } catch (e) { /* presence is best-effort */ }
+}
+// One notification row per event; chat/reaction notifications collapse
+// into the newest unread one from the same actor + place, so a busy
+// chat never floods the bell.
+async function notifyUser(env, n) {
+  if (!n.userId || Number(n.userId) === Number(n.actorId)) return;
+  try {
+    if (["message", "group_message", "reaction"].includes(n.type)) {
+      await env.DB.prepare(
+        `DELETE FROM notifications WHERE user_id = ? AND actor_id = ?
+           AND type = ? AND read_at IS NULL
+           AND IFNULL(conversation_id,0) = IFNULL(?,0)
+           AND IFNULL(group_id,0) = IFNULL(?,0)
+           AND IFNULL(comment_id,0) = IFNULL(?,0)`
+      ).bind(n.userId, n.actorId, n.type, n.conversationId || null,
+        n.groupId || null, n.commentId || null).run();
+    }
+    await env.DB.prepare(
+      `INSERT INTO notifications
+         (user_id, actor_id, type, title_id, comment_id,
+          conversation_id, group_id, text)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(n.userId, n.actorId || null, n.type, n.titleId || null,
+      n.commentId || null, n.conversationId || null,
+      n.groupId || null, String(n.text || "").slice(0, 300)).run();
+  } catch (e) { /* notifications never break the main action */ }
+}
+
+async function handleNotifications(request, env, path) {
+  const { user, error } = await messengerUser(request, env);
+  if (error) return error;
+  await touchPresence(env, user.id);
+  if (path === "/api/user/heartbeat") {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    return privateJson({ success: true, online: true });
+  }
+  if (path === "/api/notifications" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT n.*, u.name AS actor_name FROM notifications n
+       LEFT JOIN users u ON u.id = n.actor_id
+       WHERE n.user_id = ? ORDER BY n.id DESC LIMIT 50`
+    ).bind(user.id).all();
+    const unread = result.results.filter(r => !r.read_at).length;
+    const total = await env.DB.prepare(
+      "SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND read_at IS NULL"
+    ).bind(user.id).first();
+    return privateJson({
+      unread_total: total ? total.c : unread,
+      notifications: result.results.map(r => ({
+        id: r.id, type: r.type, text: r.text,
+        actor: r.actor_id ? { id: r.actor_id, name: r.actor_name || "KaiFlix User" } : null,
+        title_id: r.title_id || null, comment_id: r.comment_id || null,
+        conversation_id: r.conversation_id || null,
+        group_id: r.group_id || null,
+        created_at: r.created_at, read: Boolean(r.read_at),
+      })),
+    });
+  }
+  if (path === "/api/notifications/read" && request.method === "POST") {
+    const { body, error: bodyError } = await readBody(request);
+    if (bodyError) return privateJson({ error: bodyError }, 400);
+    if (body.all === true) {
+      await env.DB.prepare(
+        "UPDATE notifications SET read_at = datetime('now') WHERE user_id = ? AND read_at IS NULL"
+      ).bind(user.id).run();
+    } else {
+      const id = Number(body.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return privateJson({ error: "Invalid notification" }, 400);
+      }
+      await env.DB.prepare(
+        "UPDATE notifications SET read_at = datetime('now') WHERE id = ? AND user_id = ?"
+      ).bind(id, user.id).run();
+    }
+    const total = await env.DB.prepare(
+      "SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND read_at IS NULL"
+    ).bind(user.id).first();
+    return privateJson({ success: true, unread_total: total ? total.c : 0 });
+  }
+  return privateJson({ error: "Not found" }, 404);
+}
+
 /* ---------- MESSENGER (private 1-to-1 chat, account users only) ---------- */
 // Privacy: the admin panel only ever receives a message that was reported
 // (message_reports snapshots that single message). There is deliberately
@@ -2005,6 +2110,7 @@ async function handleMessenger(request, env, path, url) {
   const { user, error } = await messengerUser(request, env);
   if (error) return error;
   const me = user.id;
+  await touchPresence(env, me);
 
   // Search members by exact full display name only (ANAS rule): the
   // whole name must be typed; partial/prefix searches return nobody,
@@ -2017,12 +2123,13 @@ async function handleMessenger(request, env, path, url) {
     const q = nameKey(url.searchParams.get("q") || "");
     if (!q) return privateJson({ users: [] });
     const result = await env.DB.prepare(
-      `SELECT id, name FROM users
+      `SELECT id, name, last_seen_at FROM users
        WHERE id <> ? AND banned = 0 AND name_key = ?
        LIMIT 1`
     ).bind(me, q).all();
     return privateJson({
-      users: result.results.map(r => ({ id: r.id, name: r.name || "KaiFlix User" })),
+      users: result.results.map(r => ({ id: r.id, name: r.name || "KaiFlix User",
+        ...presenceFields(r.last_seen_at) })),
     });
   }
 
@@ -2032,7 +2139,7 @@ async function handleMessenger(request, env, path, url) {
     const result = await env.DB.prepare(
       `SELECT c.id, c.last_message_at,
               CASE WHEN c.user_a = ? THEN c.user_b ELSE c.user_a END AS other_id,
-              ou.name AS other_name, ou.banned AS other_banned,
+              ou.name AS other_name, ou.banned AS other_banned, ou.last_seen_at AS other_last_seen,
               (SELECT m.body FROM messages m WHERE m.conversation_id = c.id
                 ORDER BY m.id DESC LIMIT 1) AS last_body,
               (SELECT m.sender_id FROM messages m WHERE m.conversation_id = c.id
@@ -2053,7 +2160,8 @@ async function handleMessenger(request, env, path, url) {
     const conversations = result.results.map(r => ({
       id: r.id,
       other: { id: r.other_id, name: r.other_name || "KaiFlix User",
-               banned: Boolean(r.other_banned) },
+               banned: Boolean(r.other_banned),
+               ...presenceFields(r.other_last_seen) },
       last_body: r.last_body || "",
       last_mine: Number(r.last_sender) === Number(me),
       last_at: r.last_at || r.last_message_at,
@@ -2074,7 +2182,13 @@ async function handleMessenger(request, env, path, url) {
        WHERE (c.user_a = ? OR c.user_b = ?)
          AND m.sender_id <> ? AND m.read_at IS NULL`
     ).bind(me, me, me).first();
-    return privateJson({ unread_total: row ? row.c : 0 });
+    const grow = await env.DB.prepare(
+      `SELECT COUNT(*) AS c FROM group_messages gm
+       JOIN group_members gmb ON gmb.group_id = gm.group_id
+       WHERE gmb.user_id = ? AND gm.sender_id <> ?
+         AND gm.id > gmb.last_read_message_id`
+    ).bind(me, me).first();
+    return privateJson({ unread_total: (row ? row.c : 0) + (grow ? grow.c : 0) });
   }
 
   // Open (or create) the thread with one member; returns thread + history.
@@ -2085,7 +2199,7 @@ async function handleMessenger(request, env, path, url) {
       return privateJson({ error: "You cannot message yourself" }, 400);
     }
     const other = await env.DB.prepare(
-      "SELECT id, name, banned, created_at FROM users WHERE id = ?").bind(otherId).first();
+      "SELECT id, name, banned, created_at, last_seen_at FROM users WHERE id = ?").bind(otherId).first();
     if (!other) return privateJson({ error: "User not found" }, 404);
 
     if (request.method === "GET") {
@@ -2111,7 +2225,8 @@ async function handleMessenger(request, env, path, url) {
         conversation_id: conv ? conv.id : null,
         other: { id: other.id, name: other.name || "KaiFlix User",
                  banned: Boolean(other.banned),
-                 joined: other.created_at || null },
+                 joined: other.created_at || null,
+                 ...presenceFields(other.last_seen_at) },
         blocked_by_me: blocks.blocked_by_me,
         blocked_me: blocks.blocked_me,
         messages,
@@ -2168,8 +2283,237 @@ async function handleMessenger(request, env, path, url) {
     const row = await env.DB.prepare(
       MESSAGE_SELECT + " WHERE m.id = ?"
     ).bind(inserted.meta.last_row_id).first();
+    await notifyUser(env, { userId: otherId, actorId: me, type: "message",
+      conversationId: conv.id,
+      text: (user.name || "KaiFlix User") + " sent you a message" });
     return privateJson(
       { conversation_id: conv.id, message: messageRow(row, me) }, 201);
+  }
+
+
+  /* ---------- GROUP CHAT ---------- */
+  if (path === "/api/messages/groups" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT g.id, g.name, g.created_by, g.last_message_at,
+              (SELECT COUNT(*) FROM group_members x WHERE x.group_id = g.id) AS member_count,
+              (SELECT gm.body FROM group_messages gm WHERE gm.group_id = g.id
+                ORDER BY gm.id DESC LIMIT 1) AS last_body,
+              (SELECT gm.sender_id FROM group_messages gm WHERE gm.group_id = g.id
+                ORDER BY gm.id DESC LIMIT 1) AS last_sender,
+              (SELECT u.name FROM group_messages gm JOIN users u ON u.id = gm.sender_id
+                WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_sender_name,
+              (SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id
+                ORDER BY gm.id DESC LIMIT 1) AS last_at,
+              (SELECT COUNT(*) FROM group_messages gm WHERE gm.group_id = g.id
+                AND gm.sender_id <> ? AND gm.id > gmb.last_read_message_id) AS unread
+       FROM groups g JOIN group_members gmb ON gmb.group_id = g.id
+       WHERE gmb.user_id = ?
+       ORDER BY COALESCE(g.last_message_at, g.created_at) DESC, g.id DESC LIMIT 100`
+    ).bind(me, me).all();
+    return privateJson({ groups: result.results.map(r => ({
+      id: r.id, name: r.name, created_by: r.created_by,
+      member_count: r.member_count || 0,
+      last_body: r.last_body || "",
+      last_mine: Number(r.last_sender) === Number(me),
+      last_sender_name: r.last_sender_name || "",
+      last_at: r.last_at || r.last_message_at,
+      unread: r.unread || 0,
+    })) });
+  }
+  if (path === "/api/messages/groups" && request.method === "POST") {
+    const { body, error: bodyError } = await readBody(request);
+    if (bodyError) return privateJson({ error: bodyError }, 400);
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (name.length < 2 || name.length > 60) {
+      return privateJson({ error: "Group name must be 2-60 characters" }, 400);
+    }
+    const memberIds = [...new Set((Array.isArray(body.member_ids) ? body.member_ids : [])
+      .map(Number).filter(id => Number.isSafeInteger(id) && id > 0 && id !== Number(me)))];
+    if (!memberIds.length) {
+      return privateJson({ error: "Add at least one member" }, 400);
+    }
+    if (memberIds.length > 49) {
+      return privateJson({ error: "A group can have at most 50 members" }, 400);
+    }
+    const marks = memberIds.map(() => "?").join(",");
+    const found = await env.DB.prepare(
+      `SELECT id FROM users WHERE banned = 0 AND id IN (${marks})`
+    ).bind(...memberIds).all();
+    if (found.results.length !== memberIds.length) {
+      return privateJson({ error: "A member was not found" }, 404);
+    }
+    const created = await env.DB.prepare(
+      "INSERT INTO groups (name, created_by) VALUES (?, ?)"
+    ).bind(name, me).run();
+    const groupId = created.meta.last_row_id;
+    await env.DB.batch([me, ...memberIds].map(id => env.DB.prepare(
+      "INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)"
+    ).bind(groupId, id)));
+    for (const id of memberIds) {
+      await notifyUser(env, { userId: id, actorId: me, type: "group_added",
+        groupId, text: (user.name || "KaiFlix User") +
+          " added you to the group “" + name + "”" });
+    }
+    return privateJson({ success: true, group: { id: groupId, name,
+      member_count: memberIds.length + 1 } }, 201);
+  }
+  const groupMatch = path.match(/^\/api\/messages\/groups\/(\d+)(\/(leave|members))?$/);
+  if (groupMatch) {
+    const groupId = Number(groupMatch[1]);
+    const action = groupMatch[3] || "";
+    const group = await env.DB.prepare(
+      `SELECT g.id, g.name, g.created_by FROM groups g
+       JOIN group_members gmb ON gmb.group_id = g.id
+       WHERE g.id = ? AND gmb.user_id = ?`
+    ).bind(groupId, me).first();
+    if (!group) return privateJson({ error: "Group not found" }, 404);
+    if (action === "leave") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      await env.DB.prepare(
+        "DELETE FROM group_members WHERE group_id = ? AND user_id = ?"
+      ).bind(groupId, me).run();
+      return privateJson({ success: true, left: true, group_id: groupId });
+    }
+    if (action === "members") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const { body, error: bodyError } = await readBody(request);
+      if (bodyError) return privateJson({ error: bodyError }, 400);
+      const addId = Number(body.user_id);
+      if (!Number.isSafeInteger(addId) || addId <= 0 || addId === Number(me)) {
+        return privateJson({ error: "Invalid user" }, 400);
+      }
+      const addUser = await env.DB.prepare(
+        "SELECT id, name, banned FROM users WHERE id = ?").bind(addId).first();
+      if (!addUser || addUser.banned) {
+        return privateJson({ error: "User not found" }, 404);
+      }
+      const count = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?"
+      ).bind(groupId).first();
+      if (count && count.c >= 50) {
+        return privateJson({ error: "A group can have at most 50 members" }, 400);
+      }
+      const ins = await env.DB.prepare(
+        "INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)"
+      ).bind(groupId, addId).run();
+      if (ins.meta && ins.meta.changes) {
+        await notifyUser(env, { userId: addId, actorId: me, type: "group_added",
+          groupId, text: (user.name || "KaiFlix User") +
+            " added you to the group “" + group.name + "”" });
+      }
+      return privateJson({ success: true, group_id: groupId,
+        member: { id: addUser.id, name: addUser.name || "KaiFlix User" } });
+    }
+    if (request.method === "GET") {
+      const members = await env.DB.prepare(
+        `SELECT u.id, u.name, u.banned, u.last_seen_at,
+                (u.id = ?) AS is_creator
+         FROM group_members gmb JOIN users u ON u.id = gmb.user_id
+         JOIN groups g ON g.id = gmb.group_id
+         WHERE gmb.group_id = ? ORDER BY u.name`
+      ).bind(group.created_by, groupId).all();
+      const result = await env.DB.prepare(
+        `SELECT gm.id, gm.sender_id, gm.body, gm.created_at, gm.reply_to_id,
+                u.name AS sender_name,
+                q.body AS reply_body, q.sender_id AS reply_sender_id,
+                qu.name AS reply_sender_name
+         FROM group_messages gm
+         JOIN users u ON u.id = gm.sender_id
+         LEFT JOIN group_messages q ON q.id = gm.reply_to_id
+         LEFT JOIN users qu ON qu.id = q.sender_id
+         WHERE gm.group_id = ? ORDER BY gm.id DESC LIMIT 200`
+      ).bind(groupId).all();
+      const messages = result.results.reverse().map(r => ({
+        id: r.id, body: r.body, created_at: r.created_at,
+        sender: { id: r.sender_id, name: r.sender_name || "KaiFlix User" },
+        mine: Number(r.sender_id) === Number(me),
+        reply_to: r.reply_to_id ? { id: r.reply_to_id,
+          body: String(r.reply_body || "").slice(0, 160),
+          sender_name: r.reply_sender_name || "KaiFlix User",
+          mine: Number(r.reply_sender_id) === Number(me) } : null,
+      }));
+      const maxId = messages.length ? messages[messages.length - 1].id : 0;
+      await env.DB.prepare(
+        "UPDATE group_members SET last_read_message_id = MAX(last_read_message_id, ?) WHERE group_id = ? AND user_id = ?"
+      ).bind(maxId, groupId, me).run();
+      return privateJson({
+        group: { id: group.id, name: group.name, created_by: group.created_by,
+          member_count: members.results.length },
+        members: members.results.map(r => ({ id: r.id,
+          name: r.name || "KaiFlix User", banned: Boolean(r.banned),
+          creator: Boolean(r.is_creator), ...presenceFields(r.last_seen_at) })),
+        messages,
+      });
+    }
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const { body, error: bodyError } = await readBody(request);
+    if (bodyError) return privateJson({ error: bodyError }, 400);
+    const text = typeof body.body === "string" ? body.body.trim() : "";
+    if (!text) return privateJson({ error: "Message cannot be empty" }, 400);
+    if (text.length > MESSAGE_MAX_LENGTH) {
+      return privateJson(
+        { error: "Message is too long (max " + MESSAGE_MAX_LENGTH + " characters)" }, 400);
+    }
+    const recent = await env.DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM messages WHERE sender_id = ?
+                 AND created_at >= datetime('now', '-1 minute')) +
+              (SELECT COUNT(*) FROM group_messages WHERE sender_id = ?
+                 AND created_at >= datetime('now', '-1 minute')) AS c`
+    ).bind(me, me).first();
+    if (recent && recent.c >= 20) {
+      return privateJson({ error: "Too many messages. Please wait a minute." }, 429);
+    }
+    let replyToId = null;
+    if (body.reply_to_id !== undefined && body.reply_to_id !== null) {
+      replyToId = Number(body.reply_to_id);
+      if (!Number.isSafeInteger(replyToId) || replyToId <= 0) {
+        return privateJson({ error: "Invalid reply" }, 400);
+      }
+      const target = await env.DB.prepare(
+        "SELECT id FROM group_messages WHERE id = ? AND group_id = ?"
+      ).bind(replyToId, groupId).first();
+      if (!target) {
+        return privateJson(
+          { error: "You can only reply to a message in this group" }, 400);
+      }
+    }
+    const inserted = await env.DB.prepare(
+      "INSERT INTO group_messages (group_id, sender_id, body, reply_to_id) VALUES (?, ?, ?, ?)"
+    ).bind(groupId, me, text, replyToId).run();
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE groups SET last_message_at = datetime('now') WHERE id = ?"
+      ).bind(groupId),
+      env.DB.prepare(
+        "UPDATE group_members SET last_read_message_id = ? WHERE group_id = ? AND user_id = ?"
+      ).bind(inserted.meta.last_row_id, groupId, me),
+    ]);
+    const others = await env.DB.prepare(
+      "SELECT user_id FROM group_members WHERE group_id = ? AND user_id <> ?"
+    ).bind(groupId, me).all();
+    for (const r of others.results) {
+      await notifyUser(env, { userId: r.user_id, actorId: me,
+        type: "group_message", groupId,
+        text: (user.name || "KaiFlix User") + " messaged in “" +
+          group.name + "”" });
+    }
+    const row = await env.DB.prepare(
+      `SELECT gm.id, gm.body, gm.created_at, gm.reply_to_id,
+              q.body AS reply_body, q.sender_id AS reply_sender_id,
+              qu.name AS reply_sender_name
+       FROM group_messages gm
+       LEFT JOIN group_messages q ON q.id = gm.reply_to_id
+       LEFT JOIN users qu ON qu.id = q.sender_id
+       WHERE gm.id = ?`
+    ).bind(inserted.meta.last_row_id).first();
+    return privateJson({ group_id: groupId, message: {
+      id: row.id, body: row.body, created_at: row.created_at,
+      sender: { id: me, name: user.name || "KaiFlix User" }, mine: true,
+      reply_to: row.reply_to_id ? { id: row.reply_to_id,
+        body: String(row.reply_body || "").slice(0, 160),
+        sender_name: row.reply_sender_name || "KaiFlix User",
+        mine: Number(row.reply_sender_id) === Number(me) } : null,
+    } }, 201);
   }
 
   // Block / unblock a member.
@@ -2219,7 +2563,33 @@ async function handleMessenger(request, env, path, url) {
       return privateJson({ error: "Reason is too long" }, 400);
     }
     let messageId = null, messageBody = null;
-    if (body.message_id !== undefined && body.message_id !== null) {
+    let reportGroupId = null, reportGroupName = null;
+    if (body.group_id !== undefined && body.group_id !== null) {
+      reportGroupId = Number(body.group_id);
+      if (!Number.isSafeInteger(reportGroupId) || reportGroupId <= 0) {
+        return privateJson({ error: "Invalid group" }, 400);
+      }
+      const grp = await env.DB.prepare(
+        `SELECT g.id, g.name FROM groups g
+         JOIN group_members gmb ON gmb.group_id = g.id
+         WHERE g.id = ? AND gmb.user_id = ?`
+      ).bind(reportGroupId, me).first();
+      if (!grp) return privateJson({ error: "Group not found" }, 404);
+      reportGroupName = grp.name;
+      if (body.message_id !== undefined && body.message_id !== null) {
+        messageId = Number(body.message_id);
+        if (!Number.isSafeInteger(messageId) || messageId <= 0) {
+          return privateJson({ error: "Invalid message" }, 400);
+        }
+        const gmsg = await env.DB.prepare(
+          "SELECT id, body, sender_id FROM group_messages WHERE id = ? AND group_id = ?"
+        ).bind(messageId, reportGroupId).first();
+        if (!gmsg || Number(gmsg.sender_id) !== otherId) {
+          return privateJson({ error: "Message not found" }, 404);
+        }
+        messageBody = gmsg.body;
+      }
+    } else if (body.message_id !== undefined && body.message_id !== null) {
       messageId = Number(body.message_id);
       if (!Number.isSafeInteger(messageId) || messageId <= 0) {
         return privateJson({ error: "Invalid message" }, 400);
@@ -2242,9 +2612,11 @@ async function handleMessenger(request, env, path, url) {
     if (existing) return privateJson({ error: "You already reported this" }, 409);
     const inserted = await env.DB.prepare(
       `INSERT INTO message_reports
-         (reporter_id, reported_user_id, message_id, message_body, reason)
-       VALUES (?, ?, ?, ?, ?)`
-    ).bind(me, otherId, messageId, messageBody, reason || null).run();
+         (reporter_id, reported_user_id, message_id, message_body, reason,
+          group_id, group_name)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).bind(me, otherId, messageId, messageBody, reason || null,
+      reportGroupId, reportGroupName).run();
     return privateJson({ success: true, report_id: inserted.meta.last_row_id }, 201);
   }
 
@@ -2258,7 +2630,7 @@ async function handleAdminMessageReports(request, env, path) {
     if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
     const result = await env.DB.prepare(
       `SELECT r.id AS report_id, r.reason, r.status, r.created_at AS reported_at,
-              r.message_id, r.message_body,
+              r.message_id, r.message_body, r.group_id, r.group_name,
               r.reporter_id, ru.name AS reporter_name, ru.email AS reporter_email,
               r.reported_user_id, au.name AS reported_name,
               au.email AS reported_email, au.banned AS reported_banned
@@ -2272,6 +2644,7 @@ async function handleAdminMessageReports(request, env, path) {
         reported_at: r.reported_at,
         message_id: r.message_id || null,
         message_body: r.message_body || null,
+        group_id: r.group_id || null, group_name: r.group_name || null,
         reporter: { id: r.reporter_id, name: r.reporter_name || "KaiFlix User",
                     email: r.reporter_email },
         reported: { id: r.reported_user_id,
@@ -2387,7 +2760,7 @@ async function handleTitleComments(request, env, titleId) {
       return privateJson({ error: "Invalid parent comment" }, 400);
     }
     const parent = await env.DB.prepare(
-      "SELECT id, title_id, parent_id FROM comments WHERE id = ?").bind(parentId).first();
+      "SELECT id, title_id, parent_id, user_id FROM comments WHERE id = ?").bind(parentId).first();
     if (!parent || Number(parent.title_id) !== titleId) {
       return privateJson({ error: "Parent comment not found" }, 404);
     }
@@ -2408,6 +2781,18 @@ async function handleTitleComments(request, env, titleId) {
   ).bind(titleId, user.id, parentId, text, isSpoiler).run();
   const row = await env.DB.prepare(COMMENT_SELECT + " WHERE c.id = ?")
     .bind(user.id, inserted.meta.last_row_id).first();
+  if (parentId) {
+    const parent = await env.DB.prepare(
+      "SELECT user_id FROM comments WHERE id = ?").bind(parentId).first();
+    if (parent) {
+      const t = await env.DB.prepare("SELECT title FROM titles WHERE id = ?")
+        .bind(titleId).first();
+      await notifyUser(env, { userId: parent.user_id, actorId: user.id,
+        type: "comment_reply", titleId, commentId: inserted.meta.last_row_id,
+        text: (user.name || "KaiFlix User") + " replied to your comment" +
+          (t ? " on " + t.title : "") });
+    }
+  }
   return privateJson({ comment: Object.assign(commentRow(row, user.id), { replies: [] }) }, 201);
 }
 
@@ -2448,6 +2833,13 @@ async function handleCommentAction(request, env, path) {
       await env.DB.prepare(
         "INSERT INTO comment_reactions (comment_id, user_id, reaction) VALUES (?, ?, ?)"
       ).bind(id, user.id, body.reaction).run();
+      const full = await env.DB.prepare(
+        "SELECT title_id FROM comments WHERE id = ?").bind(id).first();
+      const emoji = { heart: "❤️", like: "👍", laugh: "😂" }[body.reaction] || "";
+      await notifyUser(env, { userId: comment.user_id, actorId: user.id,
+        type: "reaction", titleId: full ? full.title_id : null, commentId: id,
+        text: (user.name || "KaiFlix User") + " reacted " + emoji +
+          " to your comment" });
     }
     const counts = await env.DB.prepare(
       `SELECT reaction, COUNT(*) AS c FROM comment_reactions
@@ -2660,6 +3052,8 @@ export default {
       const isCommentRoute = Boolean(titleCommentsMatch) ||
         /^\/api\/comments\/\d+(?:\/(?:react|report))?$/.test(path);
       const isMessengerRoute = path.startsWith("/api/messages/");
+      const isNotificationRoute = path === "/api/notifications" ||
+        path === "/api/notifications/read" || path === "/api/user/heartbeat";
       const isAdminMessageReportsRoute =
         path === "/api/admin/message-reports" ||
         /^\/api\/admin\/message-reports\/\d+\/(?:dismiss|ban)$/.test(path);
@@ -2682,6 +3076,7 @@ export default {
         !isUserRoute &&
         !isCommentRoute &&
         !isMessengerRoute &&
+        !isNotificationRoute &&
         (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute || isAdminBlockedRoute || isAdminCommentsRoute || isAdminMessageReportsRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
@@ -2727,6 +3122,7 @@ export default {
       if (isCommentRoute) return handleCommentAction(request, env, path);
       if (isAdminCommentsRoute) return handleAdminComments(request, env, path);
       if (isMessengerRoute) return handleMessenger(request, env, path, url);
+      if (isNotificationRoute) return handleNotifications(request, env, path);
       if (isAdminMessageReportsRoute) return handleAdminMessageReports(request, env, path);
 
       /* ---------- ADMIN TMDB PROXY (admin only) ---------- */
@@ -3995,9 +4391,23 @@ export default {
             return json({ error: "Request not found" }, 404);
           }
 
+          const reqRow = await env.DB.prepare(
+            "SELECT title, user_id, status FROM requests WHERE id = ?"
+          ).bind(id).first();
           await env.DB.prepare(
             "UPDATE requests SET status = ? WHERE id = ?"
           ).bind(status, id).run();
+          if (status === "Added" && reqRow && reqRow.user_id &&
+              reqRow.status !== "Added") {
+            const addedTitle = await env.DB.prepare(
+              "SELECT id FROM titles WHERE lower(title) = lower(?) ORDER BY id DESC LIMIT 1"
+            ).bind(reqRow.title).first();
+            await notifyUser(env, { userId: reqRow.user_id, actorId: null,
+              type: "request_added",
+              titleId: addedTitle ? addedTitle.id : null,
+              text: "🎉 Your requested title “" + reqRow.title +
+                "” has been added to KaiFlix!" });
+          }
 
           return privateJson({
             success: true,
