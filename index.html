@@ -2842,7 +2842,7 @@ function play4uUrl(value) {
   try {
     const u = new URL(url);
     const host = u.hostname.toLowerCase();
-    if (host === "play4u.org" || host === "www.play4u.org") {
+    if (["play4u.org", "www.play4u.org", "hdplay4u.tv", "www.hdplay4u.tv"].includes(host)) {
       u.protocol = "https:";
       // A /watch/ttXXXXXXX address is Play4U's full title page (header,
       // search, details). Their embed address is the IMDb ID at the root,
