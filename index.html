@@ -5916,6 +5916,20 @@ async function openPlayerEpisode(id) {
   }
 }
 
+/* Player fullscreen (the button inside the Play4U player) rotates the
+   phone to landscape; leaving fullscreen unlocks rotation again. */
+document.addEventListener("fullscreenchange", () => {
+  try {
+    if (document.fullscreenElement) {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock("landscape").catch(() => {});
+      }
+    } else if (screen.orientation && screen.orientation.unlock) {
+      screen.orientation.unlock();
+    }
+  } catch {}
+});
+
 document.getElementById("playerBackBtn").addEventListener("click", () => {
   if (history.length > 1) history.back();
   else goHome();
