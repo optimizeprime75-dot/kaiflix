@@ -3200,9 +3200,9 @@ function makeCard(t, opts) {
 
   if (t.category === "Movie") {
     const quality = document.createElement("span");
-    const isHall = String(t.quality || "WEB-DL").toUpperCase() === "HALL PRINT";
+    const isHall = ["HALL PRINT", "HALLPRINT-HDTC"].includes(String(t.quality || "WEB-DL").toUpperCase());
     quality.className = "quality badge-pos" + (isHall ? " hall" : "");
-    quality.textContent = isHall ? "HALL PRINT" : (t.quality || "WEB-DL");
+    quality.textContent = t.quality || "WEB-DL";
     poster.appendChild(quality);
   } else {
     const type = document.createElement("span");
@@ -4943,9 +4943,9 @@ function renderMovieDetails(t) {
   }
 
   const quality = document.createElement("span");
-  const isHall = String(t.quality || "WEB-DL").toUpperCase() === "HALL PRINT";
+  const isHall = ["HALL PRINT", "HALLPRINT-HDTC"].includes(String(t.quality || "WEB-DL").toUpperCase());
   quality.className = "quality" + (isHall ? " hall" : "");
-  quality.textContent = isHall ? "HALL PRINT" : (t.quality || "WEB-DL");
+  quality.textContent = t.quality || "WEB-DL";
   chips.appendChild(quality);
 
   const runtimeText = formatRuntime(t.runtime_minutes);
