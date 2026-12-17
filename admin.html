@@ -424,6 +424,16 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 .mm-edit{flex:0 0 auto}
 .mm-more{width:100%;margin-top:14px}
 @media (max-width:560px){.mm-card{align-items:flex-start}.mm-edit{padding:9px 11px}.mm-grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}}
+
+/* ===== Metadata nav group (admin) ===== */
+.side-nav .nav-toggle{display:flex;align-items:center;justify-content:space-between;gap:11px;width:100%;padding:11px 12px;border-radius:12px;color:#d6d3d1;background:none;border:1px solid transparent;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .2s,color .2s,border-color .2s;box-shadow:none}
+.side-nav .nav-toggle:hover{background:rgba(255,46,77,.09);color:var(--gold-light);transform:none;filter:none;box-shadow:none}
+.side-nav .nav-toggle.active{background:linear-gradient(110deg,rgba(255,46,77,.18),rgba(255,46,77,.06));border-color:rgba(255,46,77,.35);color:var(--gold-light)}
+.nav-chev{transition:transform .25s;font-size:12px}
+.nav-toggle[aria-expanded="true"] .nav-chev{transform:rotate(180deg)}
+.side-nav .nav-sub{display:flex;flex-direction:column;gap:4px;margin:2px 0 2px 14px;padding-left:10px;border-left:1px solid rgba(255,46,77,.3)}
+.side-nav .nav-sub[hidden]{display:none}
+.side-nav .nav-sub a{font-size:13px;padding:9px 11px}
 </style>
 </head>
 <body class="admin-locked">
@@ -449,8 +459,11 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#catalogPanel">📚 Manage Catalog</a>
 <a href="#genresPanel">🏷️ Genres</a>
 <a href="#categoriesPanel">🗂️ Categories</a>
-<a href="#backfillPanel">🧩 Metadata Backfill</a>
+<button type="button" class="nav-toggle" id="metadataToggle" aria-expanded="false" aria-controls="metadataSub"><span>🧩 Metadata</span><span class="nav-chev" aria-hidden="true">▾</span></button>
+<div class="nav-sub" id="metadataSub" hidden>
 <a href="#missingPanel">🩺 Missing Metadata</a>
+<a href="#backfillPanel">🧩 Metadata Backfill</a>
+</div>
 <div class="nav-group">Community</div>
 <a href="#requestsPanel">✦ Requests</a>
 <a href="#reportsPanel">🚩 Reports</a>
@@ -478,8 +491,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#usersPanel">👤 Users</a>
 <a href="#commentsPanel">💬 Comments</a>
 <a href="#messagesPanel">✉️ Messages</a>
-<a href="#backfillPanel">🧩 Backfill</a>
-<a href="#missingPanel">🩺 Missing</a>
+<a href="#missingPanel">🧩 Metadata</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 </nav>
 <button id="logoutBtnTop" type="button" class="secondary top-logout">🚪 Logout</button>
@@ -522,8 +534,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a class="btn-link" href="#requestsPanel">✦ Requests</a>
 <a class="btn-link" href="#usersPanel">👤 Users</a>
 <a class="btn-link" href="#commentsPanel">💬 Comments</a>
-<a class="btn-link" href="#backfillPanel">🧩 Metadata Backfill</a>
-<a class="btn-link" href="#missingPanel">🩺 Missing Metadata</a>
+<a class="btn-link" href="#missingPanel">🧩 Metadata</a>
 <a class="btn-link" href="#announcementsPanel">📣 Announcements</a>
 </div>
 </div>
@@ -4026,6 +4037,36 @@ $("backfillStart").addEventListener("click",async()=>{
     }).observe(listEl,{childList:true});
   }
   window.__kaiflixMissingRender=render;
+})();
+</script>
+
+<script>
+/* ===== Metadata nav group (ADDITIVE ONLY) =====
+   Collapsible sidebar group holding Missing Metadata and Metadata
+   Backfill. Opens automatically on either page; parent highlights
+   while a child page is active. No page behaviour changes. */
+(function(){
+  "use strict";
+  var toggle=document.getElementById("metadataToggle");
+  var sub=document.getElementById("metadataSub");
+  if(!toggle||!sub)return;
+  function setOpen(open){
+    sub.hidden=!open;
+    toggle.setAttribute("aria-expanded",open?"true":"false");
+  }
+  function sync(){
+    var h=(location.hash||"").replace("#","");
+    var onChild=h==="missingPanel"||h==="backfillPanel";
+    toggle.classList.toggle("active",onChild);
+    if(onChild)setOpen(true);
+  }
+  toggle.addEventListener("click",function(){setOpen(sub.hidden);});
+  document.addEventListener("click",function(e){
+    var a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;
+    if(a)sync();
+  });
+  window.addEventListener("hashchange",sync);
+  sync();
 })();
 </script>
 </body>
