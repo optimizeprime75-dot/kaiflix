@@ -394,6 +394,36 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   .dash-actions{grid-template-columns:1fr 1fr}
   .actions button{min-width:0}
 }
+
+/* ===== Missing Metadata (admin) ===== */
+.mm-actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 4px}
+.mm-actions button{flex:1 1 160px}
+.mm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:12px;margin-top:16px}
+.mm-stat{padding:14px 12px;border:1px solid var(--line);border-radius:16px;background:var(--glass-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.07);cursor:pointer;text-align:left;color:var(--text);font:inherit}
+.mm-stat:hover{border-color:rgba(255,46,77,.45)}
+.mm-stat.active{border-color:rgba(255,46,77,.65);background:linear-gradient(160deg,rgba(255,46,77,.16),rgba(255,255,255,.03))}
+.mm-stat .n{font-size:27px;font-weight:900;letter-spacing:-1px;color:var(--gold-light);line-height:1.1;font-variant-numeric:tabular-nums}
+.mm-stat .l{margin-top:5px;color:var(--muted);font-size:12px;font-weight:700}
+.mm-stat.good .n{color:#4ade80}
+.mm-chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+.mm-chip{padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font-size:12px;font-weight:800;cursor:pointer}
+.mm-chip.active{border-color:rgba(255,46,77,.65);background:rgba(255,46,77,.16);color:var(--gold-light)}
+.mm-search{width:100%;margin-top:14px}
+.mm-progress{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:14px;display:none}
+.mm-progress.on{display:block}
+.mm-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold-dark),var(--gold));transition:width .25s}
+.mm-list{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.mm-card{display:flex;gap:13px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03)}
+.mm-poster{flex:0 0 46px;width:46px;height:68px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:20px}
+.mm-main{flex:1;min-width:0}
+.mm-title{font-weight:800;overflow-wrap:anywhere}
+.mm-meta{color:var(--muted);font-size:12px;margin-top:2px}
+.mm-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mm-badge{padding:3px 9px;border-radius:999px;border:1px solid rgba(248,113,113,.55);background:rgba(239,68,68,.1);color:#fca5a5;font-size:11px;font-weight:800}
+.mm-badge.deep{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.08);color:#fcd34d}
+.mm-edit{flex:0 0 auto}
+.mm-more{width:100%;margin-top:14px}
+@media (max-width:560px){.mm-card{align-items:flex-start}.mm-edit{padding:9px 11px}.mm-grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}}
 </style>
 </head>
 <body class="admin-locked">
@@ -420,6 +450,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#genresPanel">🏷️ Genres</a>
 <a href="#categoriesPanel">🗂️ Categories</a>
 <a href="#backfillPanel">🧩 Metadata Backfill</a>
+<a href="#missingPanel">🩺 Missing Metadata</a>
 <div class="nav-group">Community</div>
 <a href="#requestsPanel">✦ Requests</a>
 <a href="#reportsPanel">🚩 Reports</a>
@@ -448,6 +479,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a href="#commentsPanel">💬 Comments</a>
 <a href="#messagesPanel">✉️ Messages</a>
 <a href="#backfillPanel">🧩 Backfill</a>
+<a href="#missingPanel">🩺 Missing</a>
 <a href="#announcementsPanel">📣 Announcements</a>
 </nav>
 <button id="logoutBtnTop" type="button" class="secondary top-logout">🚪 Logout</button>
@@ -491,6 +523,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <a class="btn-link" href="#usersPanel">👤 Users</a>
 <a class="btn-link" href="#commentsPanel">💬 Comments</a>
 <a class="btn-link" href="#backfillPanel">🧩 Metadata Backfill</a>
+<a class="btn-link" href="#missingPanel">🩺 Missing Metadata</a>
 <a class="btn-link" href="#announcementsPanel">📣 Announcements</a>
 </div>
 </div>
@@ -867,6 +900,23 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div id="backfillMessage" class="message hint" role="status" aria-live="polite">Press Scan Catalog to see how many titles are missing metadata.</div>
 <div id="backfillCounts" class="message" role="status"></div>
 <ul id="backfillLog" class="backfill-log"></ul>
+</section>
+
+<section class="panel" id="missingPanel" data-view="missing">
+<h2>🩺 Missing Metadata</h2>
+<p class="hint">See which titles are missing poster, trailer, cast and other details, then jump straight to Edit to fix them. This page only reads the catalog — nothing is changed here. Use Metadata Backfill to auto-fill empty fields from TMDB.</p>
+<div class="mm-actions">
+<button id="mmRefresh" type="button" class="secondary">🔄 Refresh</button>
+<button id="mmDeep" type="button" class="secondary">🔎 Deep Scan</button>
+<button id="mmBroken" type="button" class="secondary">🖼️ Broken Poster Check</button>
+</div>
+<div class="mm-progress" id="mmProgress"><i id="mmProgressFill"></i></div>
+<div id="mmMessage" class="message hint" role="status" aria-live="polite">Open this page after the catalog loads.</div>
+<div class="mm-grid" id="mmGrid"></div>
+<div class="mm-chips" id="mmChips"></div>
+<input id="mmSearch" class="mm-search" type="search" placeholder="Search incomplete titles..." aria-label="Search incomplete titles">
+<div class="mm-list" id="mmList"></div>
+<button id="mmMore" type="button" class="secondary mm-more" hidden>Show more</button>
 </section>
 
 <section class="panel" id="announcementsPanel" data-view="announcements">
@@ -3122,9 +3172,9 @@ $("backfillStart").addEventListener("click",async()=>{
     dashboardPanel:"home",loginPanel:"home",addPanel:"add",
     catalogPanel:"catalog",editPanel:"catalog",seriesPanel:"catalog",episodePanel:"catalog",
     genresPanel:"genres",categoriesPanel:"categories",reportsPanel:"reports",
-    requestsPanel:"requests",usersPanel:"users",commentsPanel:"comments",messagesPanel:"messages",backfillPanel:"backfill",announcementsPanel:"announcements"
+    requestsPanel:"requests",usersPanel:"users",commentsPanel:"comments",messagesPanel:"messages",backfillPanel:"backfill",missingPanel:"missing",announcementsPanel:"announcements"
   };
-  var VIEW_HASH={home:"dashboardPanel",add:"addPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",comments:"commentsPanel",messages:"messagesPanel",backfill:"backfillPanel",announcements:"announcementsPanel"};
+  var VIEW_HASH={home:"dashboardPanel",add:"addPanel",catalog:"catalogPanel",genres:"genresPanel",categories:"categoriesPanel",reports:"reportsPanel",requests:"requestsPanel",users:"usersPanel",comments:"commentsPanel",messages:"messagesPanel",backfill:"backfillPanel",missing:"missingPanel",announcements:"announcementsPanel"};
   var currentView="home";
   function setActiveNav(view){
     document.querySelectorAll(".side-nav a,.topnav a").forEach(function(x){
@@ -3141,7 +3191,7 @@ $("backfillStart").addEventListener("click",async()=>{
     });
     setActiveNav(view);
     var vt=document.getElementById("tidyViewTitle");
-    if(vt)vt.textContent={home:"Dashboard",add:"Add Title",catalog:"Catalog",genres:"Genres",categories:"Categories",reports:"Reports",requests:"Requests",users:"Users",comments:"Comments",messages:"Messages",backfill:"Backfill",announcements:"Announcements"}[view]||"Admin";
+    if(vt)vt.textContent={home:"Dashboard",add:"Add Title",catalog:"Catalog",genres:"Genres",categories:"Categories",reports:"Reports",requests:"Requests",users:"Users",comments:"Comments",messages:"Messages",backfill:"Backfill",missing:"Missing Metadata",announcements:"Announcements"}[view]||"Admin";
     document.querySelectorAll(".bottom-nav a").forEach(function(x){
       var id=(x.getAttribute("href")||"").replace("#","");
       x.classList.toggle("active",PANEL_VIEW[id]===view&&VIEW_HASH[view]===id);
@@ -3777,6 +3827,205 @@ $("backfillStart").addEventListener("click",async()=>{
       msg(act==="ban"?"User banned.":"Report dismissed.");
     }).catch(function(err){btn.disabled=false;msg(err.message,"error");});
   });
+})();
+</script>
+
+<script>
+/* ===== Missing Metadata (ADDITIVE ONLY) =====
+   Read-only catalog health view. Basic fields come from the already
+   loaded titles list; Deep Scan fetches title details for description,
+   backdrop, genres and categories; Broken Poster Check loads poster
+   images in the browser. No writes, no new endpoints, no DB change. */
+(function(){
+  "use strict";
+  var BASIC=[
+    ["poster_url","Poster"],["trailer_url","Trailer"],["cast","Cast"],
+    ["director","Director"],["runtime_minutes","Runtime"],["language","Language"],
+    ["imdb_rating","IMDb"],["year","Year"]
+  ];
+  var DEEP=[
+    ["description","Description"],["backdrop_url","Backdrop"],
+    ["genres","Genre"],["custom_categories","Category"]
+  ];
+  var LABEL={}; BASIC.concat(DEEP).forEach(function(f){LABEL[f[0]]=f[1];});
+  LABEL.broken_poster="Broken poster";
+  var deepMissing={}, deepDone=false, brokenIds={}, brokenDone=false;
+  var filter="all", query="", limit=100, busy=false;
+  function el(id){return document.getElementById(id);}
+  function empty(v){return v===null||v===undefined||(typeof v==="string"&&!v.trim())||(Array.isArray(v)&&!v.length);}
+  function missingOf(t){
+    var out=[];
+    BASIC.forEach(function(f){if(empty(t[f[0]]))out.push(f[0]);});
+    if(deepDone&&deepMissing[t.id])out=out.concat(deepMissing[t.id]);
+    if(brokenDone&&brokenIds[t.id])out.push("broken_poster");
+    return out;
+  }
+  function counts(){
+    var c={all:0,complete:0}; BASIC.concat(DEEP).forEach(function(f){c[f[0]]=0;}); c.broken_poster=0;
+    titles.forEach(function(t){
+      var m=missingOf(t);
+      if(m.length)c.all++; else c.complete++;
+      m.forEach(function(k){c[k]++;});
+    });
+    return c;
+  }
+  function setMsg(text){el("mmMessage").textContent=text;}
+  function progress(done,total){
+    var bar=el("mmProgress");
+    if(!total){bar.classList.remove("on");return;}
+    bar.classList.add("on");
+    el("mmProgressFill").style.width=Math.round(done/total*100)+"%";
+    if(done>=total)setTimeout(function(){bar.classList.remove("on");},600);
+  }
+  function statCard(key,label,n,good){
+    var b=document.createElement("button");
+    b.type="button"; b.className="mm-stat"+(good?" good":"")+(filter===key?" active":"");
+    var num=document.createElement("div"); num.className="n"; num.textContent=n;
+    var lab=document.createElement("div"); lab.className="l"; lab.textContent=label;
+    b.append(num,lab);
+    b.addEventListener("click",function(){filter=key;limit=100;render();});
+    return b;
+  }
+  function chip(key,label){
+    var b=document.createElement("button");
+    b.type="button"; b.className="mm-chip"+(filter===key?" active":""); b.textContent=label;
+    b.addEventListener("click",function(){filter=key;limit=100;render();});
+    return b;
+  }
+  function render(){
+    var grid=el("mmGrid"), chips=el("mmChips"), list=el("mmList");
+    if(!grid)return;
+    grid.textContent=""; chips.textContent=""; list.textContent="";
+    if(!titles.length){setMsg("Catalog is not loaded yet. Wait a moment, then press Refresh.");el("mmMore").hidden=true;return;}
+    var c=counts();
+    grid.append(statCard("all","Incomplete",c.all),statCard("complete","Complete",c.complete,true));
+    BASIC.forEach(function(f){grid.append(statCard(f[0],"No "+f[1],c[f[0]]));});
+    if(deepDone)DEEP.forEach(function(f){grid.append(statCard(f[0],"No "+f[1],c[f[0]]));});
+    if(brokenDone)grid.append(statCard("broken_poster","Broken poster",c.broken_poster));
+    chips.append(chip("all","All incomplete"),chip("complete","Complete"));
+    BASIC.forEach(function(f){chips.append(chip(f[0],"No "+f[1]));});
+    if(deepDone)DEEP.forEach(function(f){chips.append(chip(f[0],"No "+f[1]));});
+    if(brokenDone)chips.append(chip("broken_poster","Broken poster"));
+    var rows=titles.map(function(t){return {t:t,m:missingOf(t)};}).filter(function(r){
+      if(filter==="all"&&!r.m.length)return false;
+      if(filter==="complete"&&r.m.length)return false;
+      if(filter!=="all"&&filter!=="complete"&&r.m.indexOf(filter)<0)return false;
+      if(query&&String(r.t.title||"").toLowerCase().indexOf(query)<0)return false;
+      return true;
+    }).sort(function(a,b){return b.m.length-a.m.length||String(a.t.title).localeCompare(String(b.t.title));});
+    var scope=deepDone?"including deep scan":"basic fields only — run Deep Scan for description, backdrop, genre and category";
+    setMsg(titles.length+" titles checked ("+scope+"). "+c.all+" incomplete, "+c.complete+" complete. Showing "+Math.min(limit,rows.length)+" of "+rows.length+".");
+    rows.slice(0,limit).forEach(function(r){
+      var card=document.createElement("div"); card.className="mm-card";
+      if(r.t.poster_url){
+        var img=document.createElement("img"); img.className="mm-poster"; img.loading="lazy"; img.alt="";
+        img.src=r.t.poster_url;
+        img.addEventListener("error",function(){var d=document.createElement("div");d.className="mm-poster";d.textContent="🎬";img.replaceWith(d);});
+        card.append(img);
+      }else{
+        var ph=document.createElement("div"); ph.className="mm-poster"; ph.textContent="🎬"; card.append(ph);
+      }
+      var main=document.createElement("div"); main.className="mm-main";
+      var title=document.createElement("div"); title.className="mm-title"; title.textContent=r.t.title||"Untitled";
+      var meta=document.createElement("div"); meta.className="mm-meta";
+      meta.textContent=(r.t.category||"")+(r.t.year?" · "+r.t.year:"")+" · ID "+r.t.id;
+      main.append(title,meta);
+      if(r.m.length){
+        var badges=document.createElement("div"); badges.className="mm-badges";
+        r.m.forEach(function(k){
+          var s=document.createElement("span");
+          s.className="mm-badge"+(DEEP.some(function(f){return f[0]===k;})?" deep":"");
+          s.textContent="No "+LABEL[k]; if(k==="broken_poster")s.textContent="Broken poster";
+          badges.append(s);
+        });
+        main.append(badges);
+      }
+      var edit=document.createElement("button");
+      edit.type="button"; edit.className="green mm-edit"; edit.textContent="✏️ Edit";
+      edit.addEventListener("click",function(){
+        var nav=document.querySelector('.side-nav a[href="#catalogPanel"]');
+        if(nav)nav.click();
+        setTimeout(function(){if(typeof openEdit==="function")openEdit(r.t);},60);
+      });
+      card.append(main,edit);
+      list.append(card);
+    });
+    if(!rows.length){
+      var none=document.createElement("p"); none.className="hint";
+      none.textContent=filter==="complete"?"No complete titles yet.":"🎉 Nothing missing here.";
+      list.append(none);
+    }
+    el("mmMore").hidden=rows.length<=limit;
+  }
+  function runPool(items,worker,concurrency,done){
+    var i=0,active=0,finished=0;
+    function next(){
+      if(finished>=items.length){progress(0,0);done();return;}
+      while(active<concurrency&&i<items.length){
+        (function(item){
+          active++;
+          Promise.resolve().then(function(){return worker(item);}).catch(function(){}).then(function(){
+            active--; finished++; progress(finished,items.length); next();
+          });
+        })(items[i++]);
+      }
+    }
+    if(!items.length){done();return;}
+    progress(0,items.length); next();
+  }
+  function deepScan(){
+    if(busy||!titles.length)return;
+    busy=true; el("mmDeep").disabled=true;
+    deepMissing={};
+    setMsg("Deep scanning "+titles.length+" titles...");
+    runPool(titles.slice(),function(t){
+      return api("/titles/"+t.id).then(function(d){
+        var m=[];
+        DEEP.forEach(function(f){if(empty(d[f[0]]))m.push(f[0]);});
+        deepMissing[t.id]=m;
+      });
+    },5,function(){
+      busy=false; el("mmDeep").disabled=false; deepDone=true; render();
+    });
+  }
+  function brokenCheck(){
+    if(busy||!titles.length)return;
+    var withPoster=titles.filter(function(t){return t.poster_url;});
+    busy=true; el("mmBroken").disabled=true; brokenIds={};
+    setMsg("Checking "+withPoster.length+" poster images...");
+    runPool(withPoster,function(t){
+      return new Promise(function(resolve){
+        var img=new Image(), settled=false;
+        var timer=setTimeout(function(){if(!settled){settled=true;brokenIds[t.id]=true;resolve();}},8000);
+        img.onload=function(){if(!settled){settled=true;clearTimeout(timer);resolve();}};
+        img.onerror=function(){if(!settled){settled=true;clearTimeout(timer);brokenIds[t.id]=true;resolve();}};
+        img.src=t.poster_url;
+      });
+    },6,function(){
+      busy=false; el("mmBroken").disabled=false; brokenDone=true; render();
+    });
+  }
+  el("mmRefresh").addEventListener("click",render);
+  el("mmDeep").addEventListener("click",deepScan);
+  el("mmBroken").addEventListener("click",brokenCheck);
+  el("mmMore").addEventListener("click",function(){limit+=100;render();});
+  el("mmSearch").addEventListener("input",function(e){query=e.target.value.trim().toLowerCase();limit=100;render();});
+  document.addEventListener("click",function(e){
+    var a=e.target&&e.target.closest?e.target.closest('a[href="#missingPanel"]'):null;
+    if(a)setTimeout(render,80);
+  });
+  var listEl=document.getElementById("titleList");
+  if(listEl&&window.MutationObserver){
+    var timer=null;
+    new MutationObserver(function(){
+      clearTimeout(timer);
+      timer=setTimeout(function(){
+        var panel=el("missingPanel");
+        if(panel&&!panel.classList.contains("view-hidden"))render();
+      },400);
+    }).observe(listEl,{childList:true});
+  }
+  window.__kaiflixMissingRender=render;
 })();
 </script>
 </body>
