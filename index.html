@@ -2833,6 +2833,15 @@ function play4uUrl(value) {
     const host = u.hostname.toLowerCase();
     if (host === "play4u.org" || host === "www.play4u.org") {
       u.protocol = "https:";
+      // A /watch/ttXXXXXXX address is Play4U's full title page (header,
+      // search, details). Their embed address is the IMDb ID at the root,
+      // which is the player only, so convert before embedding.
+      const watchPage = u.pathname.match(/^\/watch\/(tt\d+)\/?$/i);
+      if (watchPage) {
+        u.pathname = "/" + watchPage[1].toLowerCase();
+        u.search = "";
+        u.hash = "";
+      }
       return u.href;
     }
   } catch {}
