@@ -1137,13 +1137,10 @@ body.player-mode header,body.player-mode footer,body.player-mode .report-fab{dis
 .player-frame{position:relative;width:100%;max-width:100%;height:0;padding-bottom:56.25%;overflow:hidden;background:#000}
 .player-frame iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
 @media(min-aspect-ratio:16/9){.player-frame{width:min(100%,177.78dvh);padding-bottom:min(56.25%,100dvh)}}
-.player-actions{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;gap:10px;flex-wrap:wrap;
-  padding:34px 18px calc(16px + env(safe-area-inset-bottom,0px));
-  background:linear-gradient(0deg,rgba(0,0,0,.82),rgba(0,0,0,0))}
 .player-status{position:absolute;inset:0;z-index:2;display:grid;place-items:center;margin:0;padding:90px 22px;
   color:#c7d3e2;font-size:15px;line-height:1.6;text-align:center;pointer-events:none}
 .player-status:empty{display:none}
-@media(max-width:700px){.player-topbar{padding-left:12px;padding-right:12px}.player-actions{padding-left:12px;padding-right:12px}}
+@media(max-width:700px){.player-topbar{padding-left:12px;padding-right:12px}}
 </style>
 <style id="authStyles">
 /* User account: nav entry + liquid glass auth modal (no per-card blur) */
@@ -2055,7 +2052,6 @@ nav a.active .nav-ico{transform:scale(1.08)}
       </div>
     </div>
     <p class="player-status" id="playerStatus" role="status"></p>
-    <div class="player-actions" id="playerActions"></div>
   </section>
 
   <section id="detail">
@@ -5805,7 +5801,6 @@ function showPlayerShell(heading, meta) {
   document.getElementById("playerMeta").textContent = meta || "";
   document.getElementById("playerStatus").textContent = "";
   document.getElementById("playerFrameWrap").replaceChildren();
-  document.getElementById("playerActions").replaceChildren();
   window.scrollTo(0, 0);
 }
 
@@ -5825,36 +5820,14 @@ function renderPlayer(heading, meta, embedUrl, actions) {
   frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation allow-forms");
   wrap.appendChild(frame);
   document.getElementById("playerFrameWrap").appendChild(wrap);
-  const fullscreenBtn = document.createElement("button");
-  fullscreenBtn.type = "button";
-  fullscreenBtn.className = "hero-primary";
-  fullscreenBtn.textContent = "⛶ Fullscreen";
-  fullscreenBtn.addEventListener("click", () => {
-    const stage = document.getElementById("playerPage");
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (stage.requestFullscreen) {
-      stage.requestFullscreen().then(() => {
-        if (screen.orientation && screen.orientation.lock) {
-          screen.orientation.lock("landscape").catch(() => {});
-        }
-      }).catch(() => {});
-    }
-  });
-  const actionsEl = document.getElementById("playerActions");
-  actionsEl.appendChild(fullscreenBtn);
-  (actions || []).forEach(a => actionsEl.appendChild(a));
+  // No buttons under the player: Back and title only.
 }
 
 function playerUnavailable(heading, detailAddress) {
   showPlayerShell(heading || "KaiFlix Player", "");
   document.getElementById("playerStatus").textContent =
     "This title does not have a Play4U player link. Open the details page to watch it from the watch link.";
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "hero-primary";
-  btn.textContent = "ℹ View Details";
-  btn.addEventListener("click", () => navigateTo(detailAddress));
-  document.getElementById("playerActions").appendChild(btn);
+  // Message only; Back returns to the previous page.
 }
 
 async function openPlayerTitle(id) {
