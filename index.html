@@ -2136,21 +2136,36 @@ nav a.active .nav-ico{transform:scale(1.08)}
       </div>
       <div class="profile-menu">
         <button type="button" class="profile-menu-item" id="profileTabNotifications" data-profile-page="notifications"><span class="pm-ico">🔔</span><span class="pm-text"><span class="pm-title">Notifications</span><span class="pm-sub">Replies, messages and updates</span></span><span class="pm-badge unread hidden" id="profileMenuNotifBadge">0</span><span class="pm-arrow">›</span></button>
-        <button type="button" class="profile-menu-item" id="profileTabMessages" data-profile-page="messages"><span class="pm-ico">✉️</span><span class="pm-text"><span class="pm-title">Messages</span><span class="pm-sub">Chat with other members</span></span><span class="pm-badge unread hidden" id="profileMenuMessagesBadge">0</span><span class="pm-arrow">›</span></button>
-        <button type="button" class="profile-menu-item " id="profileTabComments" data-profile-page="comments"><span class="pm-ico">💬</span><span class="pm-text"><span class="pm-title">My Comments</span><span class="pm-sub">Comments you wrote</span></span><span class="pm-badge" id="profileMenuCommentsBadge">0</span><span class="pm-arrow">›</span></button>
-        <button type="button" class="profile-menu-item " id="profileTabReplies" data-profile-page="replies"><span class="pm-ico">↩️</span><span class="pm-text"><span class="pm-title">Replies to me</span><span class="pm-sub">Who replied to your comments</span></span><span class="pm-badge" id="profileMenuRepliesBadge">0</span><span class="pm-arrow">›</span></button>
-        <button type="button" class="profile-menu-item " data-profile-page="theme"><span class="pm-ico">🎨</span><span class="pm-text"><span class="pm-title">Theme</span><span class="pm-sub">Pick your colour</span></span><span class="pm-arrow">›</span></button>
-        <button type="button" class="profile-menu-item " data-profile-page="name"><span class="pm-ico">✏️</span><span class="pm-text"><span class="pm-title">Change Name</span><span class="pm-sub">Your display name on comments</span></span><span class="pm-arrow">›</span></button>
-        <button type="button" class="profile-menu-item" data-profile-page="password"><span class="pm-ico">🔑</span><span class="pm-text"><span class="pm-title" id="profileMenuPasswordLabel">Change Password</span><span class="pm-sub">Keep your account safe</span></span><span class="pm-arrow">›</span></button>
-        <button type="button" class="profile-menu-item danger" data-profile-page="delete"><span class="pm-ico">⚠️</span><span class="pm-text"><span class="pm-title">Delete Account</span><span class="pm-sub">Permanently delete your account</span></span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item" data-profile-page="inbox"><span class="pm-ico">📥</span><span class="pm-text"><span class="pm-title">Inbox</span><span class="pm-sub">Messages, comments and replies</span></span><span class="pm-badge unread hidden" id="profileMenuInboxBadge">0</span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item" data-profile-page="settings"><span class="pm-ico">⚙️</span><span class="pm-text"><span class="pm-title">Settings</span><span class="pm-sub">Theme, name, password and account</span></span><span class="pm-arrow">›</span></button>
       </div>
       <div class="profile-logout-wrap">
         <button type="button" class="report-submit" id="profileLogout">Log Out</button>
       </div>
     </div>
 
+
+    <div class="profile-page" id="profilePageInbox">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>📥 Inbox</h3></div>
+      <div class="profile-menu">
+        <button type="button" class="profile-menu-item" id="profileTabMessages" data-profile-page="messages"><span class="pm-ico">✉️</span><span class="pm-text"><span class="pm-title">Messages</span><span class="pm-sub">Chat with other members</span></span><span class="pm-badge unread hidden" id="profileMenuMessagesBadge">0</span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item " id="profileTabComments" data-profile-page="comments"><span class="pm-ico">💬</span><span class="pm-text"><span class="pm-title">My Comments</span><span class="pm-sub">Comments you wrote</span></span><span class="pm-badge" id="profileMenuCommentsBadge">0</span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item " id="profileTabReplies" data-profile-page="replies"><span class="pm-ico">↩️</span><span class="pm-text"><span class="pm-title">Replies to me</span><span class="pm-sub">Who replied to your comments</span></span><span class="pm-badge" id="profileMenuRepliesBadge">0</span><span class="pm-arrow">›</span></button>
+      </div>
+    </div>
+
+    <div class="profile-page" id="profilePageSettings">
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>⚙️ Settings</h3></div>
+      <div class="profile-menu">
+        <button type="button" class="profile-menu-item " data-profile-page="theme"><span class="pm-ico">🎨</span><span class="pm-text"><span class="pm-title">Theme</span><span class="pm-sub">Pick your colour</span></span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item " data-profile-page="name"><span class="pm-ico">✏️</span><span class="pm-text"><span class="pm-title">Change Name</span><span class="pm-sub">Your display name on comments</span></span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item" data-profile-page="password"><span class="pm-ico">🔑</span><span class="pm-text"><span class="pm-title" id="profileMenuPasswordLabel">Change Password</span><span class="pm-sub">Keep your account safe</span></span><span class="pm-arrow">›</span></button>
+        <button type="button" class="profile-menu-item danger" data-profile-page="delete"><span class="pm-ico">⚠️</span><span class="pm-text"><span class="pm-title">Delete Account</span><span class="pm-sub">Permanently delete your account</span></span><span class="pm-arrow">›</span></button>
+      </div>
+    </div>
+
     <div class="profile-page" id="profilePageComments">
-      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>💬 My Comments</h3></div>
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back="inbox" aria-label="Back to profile">‹</button><h3>💬 My Comments</h3></div>
       <div class="profile-section">
         <p>Tap any item to open that title and its comments.</p>
         <div class="profile-list" id="profileList"></div>
@@ -2158,7 +2173,7 @@ nav a.active .nav-ico{transform:scale(1.08)}
     </div>
 
     <div class="profile-page" id="profilePageReplies">
-      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>↩️ Replies to me</h3></div>
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back="inbox" aria-label="Back to profile">‹</button><h3>↩️ Replies to me</h3></div>
       <div class="profile-section">
         <p>Tap any reply to open that title and its comments.</p>
         <div class="profile-list" id="profileListReplies"></div>
@@ -2166,7 +2181,7 @@ nav a.active .nav-ico{transform:scale(1.08)}
     </div>
 
     <div class="profile-page" id="profilePageTheme">
-      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>🎨 Theme</h3></div>
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back="settings" aria-label="Back to profile">‹</button><h3>🎨 Theme</h3></div>
       <div class="profile-section theme-section" aria-label="Colour theme">
         <p>Pick your colour. Saved on this device and your account.</p>
         <div class="theme-grid" id="themeGridProfile"></div>
@@ -2174,7 +2189,7 @@ nav a.active .nav-ico{transform:scale(1.08)}
     </div>
 
     <div class="profile-page" id="profilePageName">
-      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>✏️ Change Name</h3></div>
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back="settings" aria-label="Back to profile">‹</button><h3>✏️ Change Name</h3></div>
       <div class="profile-section">
         <p>Your display name on comments. Every name can belong to only one account.</p>
         <div class="profile-row">
@@ -2188,7 +2203,7 @@ nav a.active .nav-ico{transform:scale(1.08)}
     </div>
 
     <div class="profile-page" id="profilePagePassword">
-      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>🔑 Password</h3></div>
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back="settings" aria-label="Back to profile">‹</button><h3>🔑 Password</h3></div>
       <div class="profile-section">
         <h4 id="profilePasswordHeading">🔑 Change Password</h4>
         <p id="profilePasswordNote"></p>
@@ -2204,7 +2219,7 @@ nav a.active .nav-ico{transform:scale(1.08)}
     </div>
 
     <div class="profile-page" id="profilePageMessages">
-      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>✉️ Messages</h3></div>
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back="inbox" aria-label="Back to profile">‹</button><h3>✉️ Messages</h3></div>
       <div class="profile-section">
         <p>Type the exact name of a member to start a chat, or tap a conversation.</p>
         <div class="msg-search-row">
@@ -2333,7 +2348,7 @@ nav a.active .nav-ico{transform:scale(1.08)}
     </div>
 
     <div class="profile-page" id="profilePageDelete">
-      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back aria-label="Back to profile">‹</button><h3>⚠️ Delete Account</h3></div>
+      <div class="profile-subhead"><button type="button" class="profile-back" data-profile-back="settings" aria-label="Back to profile">‹</button><h3>⚠️ Delete Account</h3></div>
       <div class="profile-section">
         <div class="profile-danger">
           <h4>⚠️ Delete Account</h4>
@@ -6655,7 +6670,7 @@ const PROFILE_PAGE_TITLES = {
   messages: "✉️ Messages", chat: "✉️ Messages", partner: "👤 Profile",
   notifications: "🔔 Notifications", groupCreate: "👥 New Group",
   groupChat: "👥 Group", groupInfo: "👥 Group Info",
-  delete: "⚠️ Delete Account",
+  delete: "⚠️ Delete Account", inbox: "📥 Inbox", settings: "⚙️ Settings",
 };
 function showProfilePage(page, back) {
   profilePage = page;
@@ -6691,7 +6706,8 @@ document.querySelectorAll("[data-profile-page]").forEach(btn => {
   });
 });
 document.querySelectorAll("[data-profile-back]").forEach(btn => {
-  btn.addEventListener("click", () => showProfilePage("home", true));
+  btn.addEventListener("click", () =>
+    showProfilePage(btn.getAttribute("data-profile-back") || "home", true));
 });
 
 profileEl("profileClose").addEventListener("click", closeProfile);
@@ -6706,6 +6722,8 @@ document.addEventListener("keydown", event => {
   else if (profilePage === "groupCreate") { showProfilePage("messages", true); loadMsgChats(); }
   else if (profilePage === "groupChat") { showProfilePage("messages", true); loadMsgChats(); }
   else if (profilePage === "chat") { showProfilePage("messages", true); loadMsgChats(); }
+  else if (["messages", "comments", "replies"].includes(profilePage)) showProfilePage("inbox", true);
+  else if (["theme", "name", "password", "delete"].includes(profilePage)) showProfilePage("settings", true);
   else if (profilePage !== "home") showProfilePage("home", true);
   else closeProfile();
 });
@@ -6730,10 +6748,12 @@ window.__kfMsgPollDelays = MSG_POLL;
 
 function msgEl(id) { return document.getElementById(id); }
 function renderMsgBadge() {
-  const badge = msgEl("profileMenuMessagesBadge");
-  if (!badge) return;
-  badge.textContent = msgUnreadTotal > 99 ? "99+" : msgUnreadTotal;
-  badge.classList.toggle("hidden", !msgUnreadTotal);
+  ["profileMenuMessagesBadge", "profileMenuInboxBadge"].forEach(id => {
+    const badge = msgEl(id);
+    if (!badge) return;
+    badge.textContent = msgUnreadTotal > 99 ? "99+" : msgUnreadTotal;
+    badge.classList.toggle("hidden", !msgUnreadTotal);
+  });
 }
 function startMsgUnreadPolling() {
   if (msgUnreadTimer) return;
