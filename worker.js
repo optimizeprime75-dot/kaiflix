@@ -112,8 +112,8 @@ function validateTitle(body) {
 
   const quality = body.quality || "WEB-DL";
 
-  if (!["WEB-DL", "HALL PRINT"].includes(quality)) {
-    return { error: "Quality must be WEB-DL or HALL PRINT" };
+  if (!["WEB-DL", "Web-Rip", "HALL PRINT", "HallPrint-HDTC"].includes(quality)) {
+    return { error: "Quality must be WEB-DL, Web-Rip, HALL PRINT or HallPrint-HDTC" };
   }
 
   // Description and backdrop image are optional (used on the Movie Details page).
