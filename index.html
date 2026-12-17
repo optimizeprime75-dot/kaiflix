@@ -1121,16 +1121,29 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
 .order-badge{position:absolute;right:10px;bottom:10px;z-index:3;min-width:34px;height:34px;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:linear-gradient(135deg,#f5c451,#d97706);color:#1a1205;font-size:15px;font-weight:950;box-shadow:0 6px 16px rgba(0,0,0,.45)}
 @media(max-width:700px){.collection-hero{min-height:205px;border-radius:22px}.collection-hero-body{padding:24px 20px 22px}.collection-hero-bg{grid-template-columns:repeat(3,1fr)}}
 
-/* PLAYER PAGE (Play4U) */
-#playerPage{display:none;padding:18px 5% 30px;max-width:1180px;margin:0 auto}
-.player-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:8px 0 16px}
-.player-head h1{margin:0;font-size:clamp(22px,4vw,34px);line-height:1.15;letter-spacing:-.6px;overflow-wrap:anywhere}
-.player-meta{margin:7px 0 0;color:var(--muted);font-size:13px}
-.player-frame{position:relative;width:100%;max-width:100%;height:0;padding-bottom:56.25%;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#000;box-shadow:0 18px 45px rgba(0,0,0,.4)}
+/* PLAYER PAGE (Play4U) — cinema mode: our shell, their player inside */
+body.player-mode{background:#000!important}
+body.player-mode main{padding:0!important;margin:0!important}
+body.player-mode header,body.player-mode footer,body.player-mode .report-fab{display:none!important}
+#playerPage{display:none;position:relative;background:#000;min-height:100dvh}
+.player-topbar{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;align-items:flex-start;gap:14px;
+  padding:calc(14px + env(safe-area-inset-top,0px)) 18px 34px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,.82),rgba(0,0,0,0))}
+.player-topbar .back-btn{pointer-events:auto;flex:0 0 auto}
+.player-heading{min-width:0;padding-top:4px}
+.player-heading h1{margin:0;font-size:clamp(18px,3vw,28px);line-height:1.15;letter-spacing:-.4px;overflow-wrap:anywhere;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+.player-meta{margin:5px 0 0;color:#c7d3e2;font-size:12.5px;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.player-stage{display:flex;align-items:center;justify-content:center;min-height:100dvh;background:#000}
+.player-frame{position:relative;width:100%;max-width:100%;height:0;padding-bottom:56.25%;overflow:hidden;background:#000}
 .player-frame iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
-.player-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-.player-status{color:var(--muted);font-size:14px;line-height:1.6}
-@media(max-width:700px){#playerPage{padding:14px 4% 26px}}
+@media(min-aspect-ratio:16/9){.player-frame{width:min(100%,177.78dvh);padding-bottom:min(56.25%,100dvh)}}
+.player-actions{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;gap:10px;flex-wrap:wrap;
+  padding:34px 18px calc(16px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(0deg,rgba(0,0,0,.82),rgba(0,0,0,0))}
+.player-status{position:absolute;inset:0;z-index:2;display:grid;place-items:center;margin:0;padding:90px 22px;
+  color:#c7d3e2;font-size:15px;line-height:1.6;text-align:center;pointer-events:none}
+.player-status:empty{display:none}
+@media(max-width:700px){.player-topbar{padding-left:12px;padding-right:12px}.player-actions{padding-left:12px;padding-right:12px}}
 </style>
 <style id="authStyles">
 /* User account: nav entry + liquid glass auth modal (no per-card blur) */
@@ -2033,17 +2046,15 @@ nav a.active .nav-ico{transform:scale(1.08)}
 
 
   <section id="playerPage" aria-labelledby="playerTitle">
-    <div class="collections-actions">
+    <div class="player-stage" id="playerFrameWrap"></div>
+    <div class="player-topbar">
       <button type="button" class="back-btn" id="playerBackBtn">← Back</button>
-    </div>
-    <div class="player-head">
-      <div>
+      <div class="player-heading">
         <h1 id="playerTitle">Loading player...</h1>
         <p class="player-meta" id="playerMeta"></p>
       </div>
     </div>
     <p class="player-status" id="playerStatus" role="status"></p>
-    <div id="playerFrameWrap"></div>
     <div class="player-actions" id="playerActions"></div>
   </section>
 
@@ -5773,6 +5784,7 @@ document.addEventListener("click", event => {
 
 /* PLAYER PAGE */
 function showPlayerShell(heading, meta) {
+  document.body.classList.add("player-mode");
   hero.style.display = "none";
   catalog.style.display = "none";
   collectionsSection.style.display = "none";
@@ -5801,9 +5813,26 @@ function renderPlayer(heading, meta, embedUrl, actions) {
   frame.setAttribute("allow", "autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write");
   frame.setAttribute("referrerpolicy", "origin-when-cross-origin");
   frame.loading = "lazy";
+  frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation allow-forms");
   wrap.appendChild(frame);
   document.getElementById("playerFrameWrap").appendChild(wrap);
+  const fullscreenBtn = document.createElement("button");
+  fullscreenBtn.type = "button";
+  fullscreenBtn.className = "hero-primary";
+  fullscreenBtn.textContent = "⛶ Fullscreen";
+  fullscreenBtn.addEventListener("click", () => {
+    const stage = document.getElementById("playerPage");
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (stage.requestFullscreen) {
+      stage.requestFullscreen().then(() => {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      }).catch(() => {});
+    }
+  });
   const actionsEl = document.getElementById("playerActions");
+  actionsEl.appendChild(fullscreenBtn);
   (actions || []).forEach(a => actionsEl.appendChild(a));
 }
 
@@ -5897,6 +5926,9 @@ document.getElementById("playerBackBtn").addEventListener("click", () => {
 
 
 function route() {
+  if (!/^\/watch\/(\d+|episode\/\d+)\/?$/.test(location.pathname)) {
+    document.body.classList.remove("player-mode");
+  }
   let hash;
 
   try {
