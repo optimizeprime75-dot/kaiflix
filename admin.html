@@ -920,6 +920,8 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <button id="mmRefresh" type="button" class="secondary">🔄 Refresh</button>
 <button id="mmDeep" type="button" class="secondary">🔎 Deep Scan</button>
 <button id="mmBroken" type="button" class="secondary">🖼️ Broken Poster Check</button>
+<button id="mmAuto" type="button" class="green">🤖 Auto Backfill from TMDB</button>
+<button id="mmAutoStop" type="button" class="danger" disabled>⏹ Stop</button>
 </div>
 <div class="mm-progress" id="mmProgress"><i id="mmProgressFill"></i></div>
 <div id="mmMessage" class="message hint" role="status" aria-live="polite">Open this page after the catalog loads.</div>
@@ -928,6 +930,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <input id="mmSearch" class="mm-search" type="search" placeholder="Search incomplete titles..." aria-label="Search incomplete titles">
 <div class="mm-list" id="mmList"></div>
 <button id="mmMore" type="button" class="secondary mm-more" hidden>Show more</button>
+<ul id="mmLog" class="backfill-log"></ul>
 </section>
 
 <section class="panel" id="announcementsPanel" data-view="announcements">
@@ -3861,7 +3864,7 @@ $("backfillStart").addEventListener("click",async()=>{
   var LABEL={}; BASIC.concat(DEEP).forEach(function(f){LABEL[f[0]]=f[1];});
   LABEL.broken_poster="Broken poster";
   var deepMissing={}, deepDone=false, brokenIds={}, brokenDone=false;
-  var filter="all", query="", limit=100, busy=false;
+  var filter="all", query="", limit=100, busy=false, autoSummary="";
   function el(id){return document.getElementById(id);}
   function empty(v){return v===null||v===undefined||(typeof v==="string"&&!v.trim())||(Array.isArray(v)&&!v.length);}
   function missingOf(t){
@@ -3894,7 +3897,7 @@ $("backfillStart").addEventListener("click",async()=>{
     var num=document.createElement("div"); num.className="n"; num.textContent=n;
     var lab=document.createElement("div"); lab.className="l"; lab.textContent=label;
     b.append(num,lab);
-    b.addEventListener("click",function(){filter=key;limit=100;render();});
+    b.addEventListener("click",function(){autoSummary="";filter=key;limit=100;render();});
     return b;
   }
   function chip(key,label){
@@ -3925,7 +3928,7 @@ $("backfillStart").addEventListener("click",async()=>{
       return true;
     }).sort(function(a,b){return b.m.length-a.m.length||String(a.t.title).localeCompare(String(b.t.title));});
     var scope=deepDone?"including deep scan":"basic fields only — run Deep Scan for description, backdrop, genre and category";
-    setMsg(titles.length+" titles checked ("+scope+"). "+c.all+" incomplete, "+c.complete+" complete. Showing "+Math.min(limit,rows.length)+" of "+rows.length+".");
+    setMsg(autoSummary||(titles.length+" titles checked ("+scope+"). "+c.all+" incomplete, "+c.complete+" complete. Showing "+Math.min(limit,rows.length)+" of "+rows.length+"."));
     rows.slice(0,limit).forEach(function(r){
       var card=document.createElement("div"); card.className="mm-card";
       if(r.t.poster_url){
@@ -4036,6 +4039,190 @@ $("backfillStart").addEventListener("click",async()=>{
       },400);
     }).observe(listEl,{childList:true});
   }
+
+  /* ---- Auto Backfill from TMDB (Missing Metadata) ----
+     Fills ONLY empty fields (poster, backdrop, description, year,
+     director, runtime, language, trailer, cast, genres when empty)
+     plus broken posters found by Broken Poster Check. Never touches
+     IMDb, watch/download, quality or collections. Sequential with the
+     same pace and 429 handling as Metadata Backfill, so the page and
+     TMDB stay smooth. Uses the server TMDB proxy; key never reaches
+     the browser. */
+  var autoRunning=false, autoStop=false;
+  var FILLABLE=["poster_url","backdrop_url","description","year","director",
+    "runtime_minutes","language","trailer_url","cast","genres","broken_poster"];
+  function mmLog(text){
+    var li=document.createElement("li"); li.textContent=text;
+    el("mmLog").append(li);
+  }
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  function fillableMissing(t,full){
+    var m=[];
+    ["poster_url","backdrop_url","description","year","director",
+     "runtime_minutes","language","trailer_url","cast"].forEach(function(k){
+      if(empty(full[k]))m.push(k);
+    });
+    if(empty(full.genres))m.push("genres");
+    if(brokenDone&&brokenIds[t.id]&&!empty(full.poster_url))m.push("broken_poster");
+    return m;
+  }
+  function genreIdsFromTmdb(detail){
+    var ids=[];
+    (Array.isArray(detail.genres)?detail.genres:[]).forEach(function(g){
+      var raw=String(g&&g.name||"").trim(); if(!raw)return;
+      var groups=(typeof TMDB_GENRE_ALIASES!=="undefined"&&TMDB_GENRE_ALIASES[raw.toLowerCase()])||[[raw.toLowerCase()]];
+      groups.forEach(function(group){
+        var item=null;
+        for(var i=0;i<group.length;i++){
+          item=(typeof TAX!=="undefined"&&TAX.genre.items||[]).find(function(x){return x.name.toLowerCase()===group[i];});
+          if(item)break;
+        }
+        if(item&&ids.indexOf(item.id)<0)ids.push(item.id);
+      });
+    });
+    return ids;
+  }
+  async function autoBackfill(){
+    if(autoRunning||busy||!titles.length)return;
+    if(typeof tmdbSearchBest!=="function"||typeof tmdbMetadata!=="function"){
+      setMsg("TMDB tools are not available on this page."); return;
+    }
+    if(!confirm("Auto backfill missing metadata from TMDB?\n\n"+
+      "First a deep scan checks all "+titles.length+" titles, then every incomplete title is filled from TMDB, one at a time.\n\n"+
+      "Only empty poster, backdrop, description, year, director, runtime, language, trailer, cast and genre fields are filled. Broken posters found by Broken Poster Check are replaced. Nothing already saved is overwritten, and IMDb rating, watch/download links, quality and collections are never changed.\n\n"+
+      "Keep this tab open until it finishes. You can press Stop any time."))return;
+    autoRunning=true; autoStop=false; autoSummary="";
+    ["mmRefresh","mmDeep","mmBroken","mmAuto"].forEach(function(id){el(id).disabled=true;});
+    el("mmAutoStop").disabled=false;
+    el("mmLog").textContent="";
+    var counts={updated:0,skipped:0,notFound:0,failed:0};
+    try{
+      if(!deepDone){
+        setMsg("Deep scanning "+titles.length+" titles first...");
+        deepMissing={};
+        await new Promise(function(resolve){
+          runPool(titles.slice(),function(t){
+            return api("/titles/"+t.id).then(function(d){
+              var m=[];
+              DEEP.forEach(function(f){if(empty(d[f[0]]))m.push(f[0]);});
+              deepMissing[t.id]=m;
+            });
+          },5,resolve);
+        });
+        deepDone=true;
+      }
+      var queue=titles.filter(function(t){
+        return missingOf(t).some(function(k){return FILLABLE.indexOf(k)>=0;});
+      });
+      if(!queue.length){
+        setMsg("🎉 Nothing to auto backfill. Every title already has the metadata TMDB can fill.");
+        return;
+      }
+      var done=0;
+      progress(0,queue.length);
+      for(var qi=0;qi<queue.length;qi++){
+        if(autoStop)break;
+        var item=queue[qi];
+        setMsg("🤖 Auto backfill: “"+item.title+"” ("+(done+1)+" of "+queue.length+") — updated "+counts.updated+", not found "+counts.notFound+", failed "+counts.failed+".");
+        var attempt=0;
+        while(true){
+          try{
+            var full=await api("/titles/"+item.id);
+            var missing=fillableMissing(item,full);
+            if(!missing.length){counts.skipped++;break;}
+            var found=await tmdbSearchBest(full.title,full.year?String(full.year):"",full.category);
+            if(!found){
+              counts.notFound++;
+              mmLog("🔍 "+full.title+(full.year?" ("+full.year+")":"")+" — no TMDB match, left unchanged.");
+              break;
+            }
+            var detail=found.detail, isMovie=full.category==="Movie";
+            var meta=tmdbMetadata(detail,isMovie);
+            var fills={}, filledLabels=[];
+            function fill(key,label,value){
+              if(missing.indexOf(key)>=0&&!empty(value)){fills[key]=value;filledLabels.push(label);}
+            }
+            if(missing.indexOf("poster_url")>=0||missing.indexOf("broken_poster")>=0){
+              if(detail.poster_path){fills.poster_url="https://image.tmdb.org/t/p/w500"+detail.poster_path;filledLabels.push("poster");}
+            }
+            fill("backdrop_url","backdrop",detail.backdrop_path?"https://image.tmdb.org/t/p/w1280"+detail.backdrop_path:"");
+            fill("description","description",detail.overview?String(detail.overview).slice(0,2000):"");
+            var matchedYear=typeof tmdbResultYear==="function"?(tmdbResultYear(detail,isMovie)||tmdbResultYear(found.best,isMovie)):"";
+            if(missing.indexOf("year")>=0&&matchedYear){fills.year=Number(matchedYear);filledLabels.push("year");}
+            fill("director","director",meta.director);
+            fill("runtime_minutes","runtime",meta.runtime_minutes);
+            fill("language","language",meta.language);
+            fill("trailer_url","trailer",meta.trailer_url);
+            fill("cast","cast",meta.cast);
+            if(missing.indexOf("genres")>=0){
+              var gids=genreIdsFromTmdb(detail);
+              if(gids.length){fills.genre_ids=gids;filledLabels.push("genre");}
+            }
+            if(!Object.keys(fills).length){
+              counts.failed++;
+              mmLog("⚠ "+full.title+" — TMDB match had none of the missing metadata, left unchanged.");
+              break;
+            }
+            var body={
+              title:full.title, category:full.category,
+              quality:full.quality||"WEB-DL",
+              year:fills.year!==undefined?fills.year:(full.year??null),
+              imdb_rating:full.imdb_rating??null,
+              poster_url:fills.poster_url!==undefined?fills.poster_url:(full.poster_url??null),
+              watch_url:full.watch_url??null,
+              download_url:full.download_url??null
+            };
+            ["backdrop_url","description","director","runtime_minutes","language","trailer_url","cast","genre_ids"]
+              .forEach(function(k){if(fills[k]!==undefined)body[k]=fills[k];});
+            var opts=adminOptions("PUT",body);
+            if(!opts)throw new Error("Admin password missing — auto backfill stopped.");
+            await api("/titles/"+item.id,opts);
+            counts.updated++;
+            if(brokenIds[item.id])delete brokenIds[item.id];
+            mmLog("✅ "+full.title+" — filled "+filledLabels.join(", ")+".");
+            break;
+          }catch(e){
+            if(e&&e.status===429&&attempt<2&&!autoStop){
+              attempt++;
+              var waitMs=attempt===1?5000:15000;
+              setMsg("TMDB rate limit hit. Pausing "+(waitMs/1000)+" seconds, then continuing with “"+item.title+"”...");
+              await sleep(waitMs);
+              continue;
+            }
+            counts.failed++;
+            mmLog("⚠ "+item.title+" — "+(e&&e.message?e.message:"failed")+" Left unchanged, continuing.");
+            break;
+          }
+        }
+        done++;
+        progress(done,queue.length);
+        if(done<queue.length&&!autoStop){
+          await sleep(typeof backfillPaceMs==="function"?backfillPaceMs():350);
+        }
+      }
+      var stopped=autoStop||done<queue.length;
+      if(typeof loadTitles==="function")await loadTitles();
+      deepDone=false; deepMissing={};
+      render();
+      autoSummary=(stopped?"⏹ Auto backfill stopped. ":"✅ Auto backfill finished. ")+
+        counts.updated+" updated, "+counts.skipped+" already complete, "+
+        counts.notFound+" not found on TMDB, "+counts.failed+" failed, out of "+queue.length+" incomplete titles. "+
+        "Run Deep Scan to see what is still missing."; setMsg(autoSummary);
+    }finally{
+      autoRunning=false;
+      ["mmRefresh","mmDeep","mmBroken","mmAuto"].forEach(function(id){el(id).disabled=false;});
+      el("mmAutoStop").disabled=true;
+      progress(0,0);
+    }
+  }
+  el("mmAuto").addEventListener("click",autoBackfill);
+  el("mmAutoStop").addEventListener("click",function(){
+    autoStop=true; el("mmAutoStop").disabled=true;
+    setMsg("Stopping after the current title...");
+  });
+  window.addEventListener("beforeunload",function(e){
+    if(autoRunning){e.preventDefault();e.returnValue="";}
+  });
   window.__kaiflixMissingRender=render;
 })();
 </script>
