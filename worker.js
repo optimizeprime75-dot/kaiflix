@@ -2979,6 +2979,21 @@ export default {
       if (titlePage) {
         return handleTitlePage(request, env, validPositiveInteger(titlePage[1]));
       }
+
+      // Player addresses (/watch/ID and /watch/episode/ID) serve the app
+      // shell; the page itself loads the title and embeds the player.
+      if (/^\/watch\/(\d+|episode\/\d+)\/?$/.test(path)) {
+        if (!env.ASSETS) {
+          return new Response("Not found", { status: 404 });
+        }
+        const shell = await env.ASSETS.fetch(new Request(`${SITE_URL}/`, { method: "GET" }));
+        const shellHeaders = new Headers(shell.headers);
+        shellHeaders.set("Cache-Control", "no-cache, must-revalidate");
+        return new Response(request.method === "HEAD" ? null : shell.body, {
+          status: shell.status,
+          headers: shellHeaders,
+        });
+      }
     }
 
     if (!path.startsWith("/api/")) {

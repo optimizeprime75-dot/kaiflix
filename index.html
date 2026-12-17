@@ -1120,6 +1120,17 @@ nav a[data-nav-upcoming].active .nav-ico{color:#fff}
 .collection-sort button.active{border-color:rgba(34,211,238,.8);background:linear-gradient(135deg,rgba(34,211,238,.35),rgba(37,99,235,.35));color:#fff}
 .order-badge{position:absolute;right:10px;bottom:10px;z-index:3;min-width:34px;height:34px;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:linear-gradient(135deg,#f5c451,#d97706);color:#1a1205;font-size:15px;font-weight:950;box-shadow:0 6px 16px rgba(0,0,0,.45)}
 @media(max-width:700px){.collection-hero{min-height:205px;border-radius:22px}.collection-hero-body{padding:24px 20px 22px}.collection-hero-bg{grid-template-columns:repeat(3,1fr)}}
+
+/* PLAYER PAGE (Play4U) */
+#playerPage{display:none;padding:18px 5% 30px;max-width:1180px;margin:0 auto}
+.player-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:8px 0 16px}
+.player-head h1{margin:0;font-size:clamp(22px,4vw,34px);line-height:1.15;letter-spacing:-.6px;overflow-wrap:anywhere}
+.player-meta{margin:7px 0 0;color:var(--muted);font-size:13px}
+.player-frame{position:relative;width:100%;max-width:100%;height:0;padding-bottom:56.25%;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#000;box-shadow:0 18px 45px rgba(0,0,0,.4)}
+.player-frame iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
+.player-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.player-status{color:var(--muted);font-size:14px;line-height:1.6}
+@media(max-width:700px){#playerPage{padding:14px 4% 26px}}
 </style>
 <style id="authStyles">
 /* User account: nav entry + liquid glass auth modal (no per-card blur) */
@@ -2020,6 +2031,22 @@ nav a.active .nav-ico{transform:scale(1.08)}
     <div class="grid hidden" id="collectionTitles"></div>
   </section>
 
+
+  <section id="playerPage" aria-labelledby="playerTitle">
+    <div class="collections-actions">
+      <button type="button" class="back-btn" id="playerBackBtn">← Back</button>
+    </div>
+    <div class="player-head">
+      <div>
+        <h1 id="playerTitle">Loading player...</h1>
+        <p class="player-meta" id="playerMeta"></p>
+      </div>
+    </div>
+    <p class="player-status" id="playerStatus" role="status"></p>
+    <div id="playerFrameWrap"></div>
+    <div class="player-actions" id="playerActions"></div>
+  </section>
+
   <section id="detail">
     <div class="breadcrumb" id="breadcrumb"></div>
     <button type="button" class="back-btn" id="backBtn">← Back to Catalog</button>
@@ -2473,6 +2500,7 @@ const catalog = document.getElementById("catalog");
 const collectionsSection = document.getElementById("collections");
 const watchlistPage = document.getElementById("watchlistPage");
 const upcomingPage = document.getElementById("upcomingPage");
+const playerPage = document.getElementById("playerPage");
 const collectionsTitle = document.getElementById("collectionsTitle");
 const collectionsSubtitle = document.getElementById("collectionsSubtitle");
 const collectionsStatus = document.getElementById("collectionsStatus");
@@ -2605,6 +2633,7 @@ function showWatchlist() {
   detail.style.display = "none";
   collectionsSection.style.display = "none";
   upcomingPage.style.display = "none";
+  playerPage.style.display = "none";
   watchlistPage.style.display = "block";
   document.querySelectorAll("nav a, .header-quick a").forEach(link => {
     const on = link.hasAttribute("data-nav-watchlist") || link.hasAttribute("data-quick-watchlist");
@@ -2783,6 +2812,37 @@ function makeLink(url, label, className) {
   return link;
 }
 
+/* Play4U detection: one Watch URL field in admin. A play4u.org link
+   opens the KaiFlix player page; any other link opens externally. */
+function play4uUrl(value) {
+  const url = safeUrl(value);
+  if (!url) return "";
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase();
+    if (host === "play4u.org" || host === "www.play4u.org") {
+      u.protocol = "https:";
+      return u.href;
+    }
+  } catch {}
+  return "";
+}
+
+function makeWatchLink(url, label, className, playerAddress) {
+  if (play4uUrl(url) && playerAddress) {
+    const link = document.createElement("a");
+    link.href = playerAddress;
+    link.className = className || "";
+    link.textContent = label;
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      navigateTo(playerAddress);
+    });
+    return link;
+  }
+  return makeLink(url, label, className);
+}
+
 function makePoster(url, title) {
   const box = document.createElement("div");
   box.className = "poster";
@@ -2925,6 +2985,7 @@ function showCollectionsShell(title, subtitle, backLabel) {
   detail.style.display = "none";
   collectionsSection.style.display = "block";
   watchlistPage.style.display = "none";
+  playerPage.style.display = "none";
   upcomingPage.style.display = "none";
   const heroEl=document.getElementById("collectionHero"); if(heroEl) heroEl.classList.remove("show");
   const sortEl=document.getElementById("collectionSort"); if(sortEl) sortEl.classList.remove("show");
@@ -3573,7 +3634,7 @@ function updateHeroInfo() {
 
   if (t.category === "Movie") {
     const watch = safeUrl(t.watch_url);
-    if (watch) actions.appendChild(makeLink(watch, "▶ Watch", "hero-primary"));
+    if (watch) actions.appendChild(makeWatchLink(watch, "▶ Watch", "hero-primary", "/watch/" + encodeURIComponent(t.id)));
 
     const download = safeUrl(t.download_url);
     if (download) actions.appendChild(makeLink(download, "↓ Download", "hero-secondary"));
@@ -4193,6 +4254,7 @@ function showCatalog() {
   catalog.style.display = "";
   hero.style.display = "";
   watchlistPage.style.display = "none";
+  playerPage.style.display = "none";
   upcomingPage.style.display = "none";
   window.scrollTo(0, 0);
   render();
@@ -4205,6 +4267,7 @@ function showDetailLoading(message) {
   hero.style.display = "none";
   detail.style.display = "block";
   watchlistPage.style.display = "none";
+  playerPage.style.display = "none";
   upcomingPage.style.display = "none";
   detailContent.replaceChildren();
   detailStatus.textContent = message || "Loading...";
@@ -4999,7 +5062,7 @@ function renderMovieDetails(t) {
 
   const actions = document.createElement("div");
   actions.className = "movie-actions";
-  if (watch) actions.appendChild(makeLink(watch, "▶ Watch Now", "hero-primary"));
+  if (watch) actions.appendChild(makeWatchLink(watch, "▶ Watch Now", "hero-primary", "/watch/" + encodeURIComponent(t.id)));
   if (download) actions.appendChild(makeLink(download, "↓ Download", "hero-secondary"));
   actions.appendChild(makeWatchlistButton(t, true));
   info.appendChild(actions);
@@ -5265,7 +5328,7 @@ async function openSeason(id) {
       const watch = safeUrl(ep.watch_url);
       const download = safeUrl(ep.download_url);
 
-      if (watch) actions.appendChild(makeLink(watch, "▶ Watch", "watch"));
+      if (watch) actions.appendChild(makeWatchLink(watch, "▶ Watch", "watch", "/watch/episode/" + encodeURIComponent(ep.id)));
       if (download) actions.appendChild(makeLink(download, "↓ Download", "download"));
 
       if (!watch && !download) {
@@ -5547,6 +5610,8 @@ function showUpcoming() {
   detail.style.display = "none";
   collectionsSection.style.display = "none";
   watchlistPage.style.display = "none";
+  playerPage.style.display = "none";
+  playerPage.style.display = "none";
   upcomingPage.style.display = "block";
   document.querySelectorAll("nav a, .header-quick a").forEach(link => {
     const on = link.hasAttribute("data-nav-upcoming") || link.hasAttribute("data-quick-upcoming");
@@ -5706,6 +5771,131 @@ document.addEventListener("click", event => {
   if (!event.target.closest(".search-wrap")) closeSuggest();
 });
 
+/* PLAYER PAGE */
+function showPlayerShell(heading, meta) {
+  hero.style.display = "none";
+  catalog.style.display = "none";
+  collectionsSection.style.display = "none";
+  detail.style.display = "none";
+  watchlistPage.style.display = "none";
+  upcomingPage.style.display = "none";
+  playerPage.style.display = "block";
+  document.getElementById("playerTitle").textContent = heading || "KaiFlix Player";
+  document.getElementById("playerMeta").textContent = meta || "";
+  document.getElementById("playerStatus").textContent = "";
+  document.getElementById("playerFrameWrap").replaceChildren();
+  document.getElementById("playerActions").replaceChildren();
+  window.scrollTo(0, 0);
+}
+
+function renderPlayer(heading, meta, embedUrl, actions) {
+  showPlayerShell(heading, meta);
+  const wrap = document.createElement("div");
+  wrap.className = "player-frame";
+  const frame = document.createElement("iframe");
+  frame.src = embedUrl;
+  frame.width = "560";
+  frame.height = "315";
+  frame.title = heading || "KaiFlix player";
+  frame.setAttribute("allowfullscreen", "");
+  frame.setAttribute("allow", "autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write");
+  frame.setAttribute("referrerpolicy", "origin-when-cross-origin");
+  frame.loading = "lazy";
+  wrap.appendChild(frame);
+  document.getElementById("playerFrameWrap").appendChild(wrap);
+  const actionsEl = document.getElementById("playerActions");
+  (actions || []).forEach(a => actionsEl.appendChild(a));
+}
+
+function playerUnavailable(heading, detailAddress) {
+  showPlayerShell(heading || "KaiFlix Player", "");
+  document.getElementById("playerStatus").textContent =
+    "This title does not have a Play4U player link. Open the details page to watch it from the watch link.";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "hero-primary";
+  btn.textContent = "ℹ View Details";
+  btn.addEventListener("click", () => navigateTo(detailAddress));
+  document.getElementById("playerActions").appendChild(btn);
+}
+
+async function openPlayerTitle(id) {
+  const token = ++routeToken;
+  showPlayerShell("Loading player...", "");
+  document.getElementById("playerStatus").textContent = "Loading...";
+  try {
+    const data = await api("/api/titles/" + encodeURIComponent(id));
+    if (token !== routeToken) return;
+    const t = data && data.title && typeof data.title === "object" ? data.title : data;
+    if (!t || !t.title) throw new Error("Title not found.");
+    const embed = play4uUrl(t.watch_url);
+    document.title = "▶ " + pageTitleFor(t);
+    setReportContext(t.category, t.title);
+    if (!embed) { playerUnavailable(t.title, "/title/" + encodeURIComponent(t.id)); return; }
+    recordRecentlyViewed(t.id);
+    const actions = [];
+    const details = document.createElement("button");
+    details.type = "button"; details.className = "hero-secondary";
+    details.textContent = "ℹ View Details";
+    details.addEventListener("click", () => navigateTo("/title/" + encodeURIComponent(t.id)));
+    actions.push(details);
+    const download = safeUrl(t.download_url);
+    if (download) actions.push(makeLink(download, "↓ Download", "hero-secondary"));
+    actions.push(makeWatchlistButton(t, true));
+    renderPlayer(t.title, [t.category, t.year, t.quality].filter(Boolean).join(" · "), embed, actions);
+  } catch (error) {
+    if (token !== routeToken) return;
+    showPlayerShell("KaiFlix Player", "");
+    document.getElementById("playerStatus").textContent =
+      "Could not load the player: " + (error && error.message ? error.message : String(error));
+  }
+}
+
+async function openPlayerEpisode(id) {
+  const token = ++routeToken;
+  showPlayerShell("Loading player...", "");
+  document.getElementById("playerStatus").textContent = "Loading...";
+  try {
+    const epData = await api("/api/episodes/" + encodeURIComponent(id));
+    if (token !== routeToken) return;
+    const ep = epData && epData.episode && typeof epData.episode === "object" ? epData.episode : epData;
+    if (!ep || ep.id === undefined) throw new Error("Episode not found.");
+    const seasonData = await api("/api/seasons/" + encodeURIComponent(ep.season_id));
+    if (token !== routeToken) return;
+    const season = seasonData && seasonData.season ? seasonData.season : seasonData;
+    const titleData = await api("/api/titles/" + encodeURIComponent(season.title_id));
+    if (token !== routeToken) return;
+    const t = titleData && titleData.title && typeof titleData.title === "object" ? titleData.title : titleData;
+    const heading = (t.title || "Series") + " — Season " + (season.season_number ?? "?") +
+      " Episode " + (ep.episode_number ?? "?") + (ep.title ? " — " + ep.title : "");
+    const embed = play4uUrl(ep.watch_url);
+    document.title = "▶ " + heading + " | KaiFlix";
+    setReportContext(t.category, heading);
+    if (!embed) { playerUnavailable(heading, "/#season/" + encodeURIComponent(season.id)); return; }
+    recordRecentlyViewed(t.id);
+    const actions = [];
+    const episodesBtn = document.createElement("button");
+    episodesBtn.type = "button"; episodesBtn.className = "hero-secondary";
+    episodesBtn.textContent = "🎞️ All Episodes";
+    episodesBtn.addEventListener("click", () => navigateTo("/#season/" + encodeURIComponent(season.id)));
+    actions.push(episodesBtn);
+    const download = safeUrl(ep.download_url);
+    if (download) actions.push(makeLink(download, "↓ Download", "hero-secondary"));
+    renderPlayer(heading, [t.category, t.year].filter(Boolean).join(" · "), embed, actions);
+  } catch (error) {
+    if (token !== routeToken) return;
+    showPlayerShell("KaiFlix Player", "");
+    document.getElementById("playerStatus").textContent =
+      "Could not load the player: " + (error && error.message ? error.message : String(error));
+  }
+}
+
+document.getElementById("playerBackBtn").addEventListener("click", () => {
+  if (history.length > 1) history.back();
+  else goHome();
+});
+
+
 function route() {
   let hash;
 
@@ -5744,6 +5934,18 @@ function route() {
   if (hash.startsWith("#season/")) {
     const id = hash.slice("#season/".length);
     if (id) openSeason(id);
+    return;
+  }
+
+  const watchEpisodeAddress = location.pathname.match(/^\/watch\/episode\/(\d+)\/?$/);
+  if (watchEpisodeAddress && !location.hash) {
+    openPlayerEpisode(watchEpisodeAddress[1]);
+    return;
+  }
+
+  const watchAddress = location.pathname.match(/^\/watch\/(\d+)\/?$/);
+  if (watchAddress && !location.hash) {
+    openPlayerTitle(watchAddress[1]);
     return;
   }
 
@@ -5869,7 +6071,8 @@ if (
   location.hash.startsWith("#collection/") ||
   location.hash.startsWith("#title/") ||
   location.hash.startsWith("#season/") ||
-  /^\/title\/\d+\/?$/.test(location.pathname)
+  /^\/title\/\d+\/?$/.test(location.pathname) ||
+  /^\/watch\/(\d+|episode\/\d+)\/?$/.test(location.pathname)
 ) {
   route();
 }
