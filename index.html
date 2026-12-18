@@ -1169,6 +1169,66 @@ nav a[data-nav-account].logged-in .nav-ico{display:none}
   color:#e2f0ff;font-size:13px;font-weight:700}
 .auth-name-suggestions button:hover{background:rgba(255,255,255,.16)}
 
+
+/* Liquid login: welcome panel flows across on Log In <-> Sign Up.
+   Transform/opacity + border-radius morph only, no new backdrop blur. */
+#authModal .auth-box{width:min(880px,100%);padding:0;overflow:hidden}
+.auth-liquid{position:relative;min-height:580px}
+.auth-panel{position:absolute;top:0;left:0;width:42%;height:100%;z-index:2;overflow:hidden;
+  background:var(--accent-grad);color:#fff;padding:38px 34px;display:flex;flex-direction:column;
+  border-radius:26px 46% 46% 26px/26px 58% 58% 26px;
+  transition:transform .75s cubic-bezier(.65,0,.25,1),border-radius .75s cubic-bezier(.65,0,.25,1),padding .75s cubic-bezier(.65,0,.25,1)}
+#authModal[data-mode="signup"] .auth-panel{transform:translateX(138.1%);padding-left:78px;
+  border-radius:46% 26px 26px 46%/58% 26px 26px 58%}
+.auth-panel::after{content:"";position:absolute;inset:0;
+  background:radial-gradient(420px 300px at 18% 8%,rgba(255,255,255,.35),transparent 60%),
+             radial-gradient(380px 320px at 90% 95%,rgba(0,0,0,.28),transparent 62%)}
+.auth-sphere{position:absolute;border-radius:50%;z-index:1;pointer-events:none;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95),rgba(255,255,255,.25) 42%,rgba(255,255,255,.04) 72%);
+  box-shadow:inset -8px -10px 18px rgba(0,0,0,.18),0 14px 30px rgba(0,0,0,.22);
+  animation:authFloat 5.5s ease-in-out infinite alternate}
+.auth-sphere.s1{width:104px;height:104px;right:34px;top:86px}
+.auth-sphere.s2{width:52px;height:52px;left:34px;bottom:196px;animation-delay:-2s;
+  background:radial-gradient(circle at 32% 28%,#fff7dd,var(--gold-light) 45%,rgba(255,255,255,.05) 75%)}
+.auth-sphere.s3{width:34px;height:34px;right:88px;bottom:64px;animation-delay:-3.6s}
+@keyframes authFloat{from{transform:translateY(-7px)}to{transform:translateY(9px)}}
+.auth-panel-copy{position:relative;z-index:2;margin-top:auto}
+.auth-panel-logo{font-size:15px;font-weight:900;letter-spacing:.24em;text-transform:uppercase;opacity:.92}
+.auth-panel-copy h3{font-size:34px;line-height:1.12;margin:10px 0 10px;font-weight:900}
+.auth-panel-copy p{font-size:14.5px;line-height:1.55;color:rgba(255,255,255,.88);margin:0;max-width:26ch}
+.auth-panel-copy .swap{display:grid}
+.auth-panel-copy .swap>*{grid-area:1/1;transition:opacity .35s ease,transform .35s ease}
+.auth-panel-copy .for-signup{opacity:0;transform:translateY(8px);pointer-events:none}
+#authModal[data-mode="signup"] .auth-panel-copy .for-login{opacity:0;transform:translateY(-8px);pointer-events:none}
+#authModal[data-mode="signup"] .auth-panel-copy .for-signup{opacity:1;transform:none}
+.auth-form-side{position:relative;z-index:1;width:58%;margin-left:42%;min-height:580px;padding:34px 40px 30px;
+  transition:margin-left .75s cubic-bezier(.65,0,.25,1)}
+#authModal[data-mode="signup"] .auth-form-side{margin-left:0}
+#authModal .report-close{z-index:5}
+@media (max-width:640px){
+  .auth-liquid{min-height:0}
+  .auth-panel{width:100%;height:132px;padding:20px 22px;
+    border-radius:26px 26px 46% 46%/26px 26px 34px 34px;transition:border-radius .6s ease}
+  #authModal[data-mode="signup"] .auth-panel{transform:none;padding:20px 22px;
+    border-radius:26px 26px 46% 46%/26px 26px 34px 34px}
+  .auth-panel-copy{margin-top:0}
+  .auth-panel-copy h3{font-size:23px;margin:4px 0 2px}
+  .auth-panel-copy p{font-size:13px;max-width:34ch}
+  .auth-sphere.s1{width:58px;height:58px;right:46px;top:14px}
+  .auth-sphere.s2{width:30px;height:30px;left:auto;right:24px;bottom:auto;top:82px}
+  .auth-sphere.s3{display:none}
+  .auth-form-side{width:100%;margin-left:0;min-height:0;padding:148px 20px 20px;transition:none}
+  #authModal[data-mode="signup"] .auth-form-side{margin-left:0}
+  #authModal .auth-tabs{margin:10px 0}
+  #authModal .report-box label{margin:10px 0 5px}
+  #authModal .report-box input{padding:10px 12px}
+  #authModal .report-submit{margin-top:12px;padding:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .auth-panel,.auth-form-side,.auth-panel-copy .swap>*{transition:none}
+  .auth-sphere{animation:none}
+}
+
 @media (max-width:640px){nav a{padding:7px 0 6px;font-size:9px}nav a .nav-ico{width:17px;height:17px}.auth-avatar{width:17px;height:17px;font-size:10px}}
 </style>
 <style id="profileStyles">
@@ -2068,9 +2128,21 @@ nav a.active .nav-ico{transform:scale(1.08)}
 <button type="button" class="report-fab" id="reportFab" aria-haspopup="dialog">⚑ Report a Problem</button>
 
 <!-- USER ACCOUNT -->
-<div class="report-modal hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authHeading">
-  <div class="report-box">
+<div class="report-modal hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authHeading" data-mode="login">
+  <div class="report-box auth-box">
     <button type="button" class="report-close" id="authClose" aria-label="Close account">✕</button>
+    <div class="auth-liquid">
+    <div class="auth-panel" aria-hidden="true">
+      <span class="auth-sphere s1"></span><span class="auth-sphere s2"></span><span class="auth-sphere s3"></span>
+      <div class="auth-panel-copy">
+        <div class="auth-panel-logo">KaiFlix</div>
+        <div class="swap">
+          <div class="for-login"><h3>Welcome back</h3><p>Your watchlist, themes and chats are waiting for you.</p></div>
+          <div class="for-signup"><h3>Join KaiFlix</h3><p>One account for watchlist sync, themes, comments and messenger.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="auth-form-side">
     <h2 id="authHeading">👤 My Account</h2>
     <div id="authGuest">
       <p class="report-hint">Log in to sync your Watchlist and Recently Viewed on every device.</p>
@@ -2106,6 +2178,8 @@ nav a.active .nav-ico{transform:scale(1.08)}
       <button type="button" class="report-submit" id="authOpenProfile">👤 My Profile</button>
       <button type="button" class="report-submit" id="authLogout">Log Out</button>
       <div class="report-msg" id="authUserMsg" role="status"></div>
+    </div>
+    </div>
     </div>
   </div>
 </div>
@@ -6291,6 +6365,7 @@ async function onLoggedIn(user) {
 
 function setAuthMode(mode) {
   authMode = mode;
+  document.getElementById("authModal").dataset.mode = mode;
   document.getElementById("authTabLogin").classList.toggle("active", mode === "login");
   document.getElementById("authTabSignup").classList.toggle("active", mode === "signup");
   document.getElementById("authNameRow").classList.toggle("hidden", mode !== "signup");
