@@ -576,13 +576,13 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div>
 <label for="imdbRating">⭐ IMDb Rating (0–10)</label>
 <input id="imdbRating" type="number" min="0" max="10" step="0.1" placeholder="e.g. 8.5">
-<p class="hint">Optional. Enter the movie or series IMDb rating, from 0 to 10.</p>
+<p class="hint">Optional. Fetch from TMDB fills this automatically when empty, or enter the rating yourself, from 0 to 10.</p>
 </div>
 </div>
 
 <div class="tmdb-row">
 <button id="addTmdbFetch" type="button" class="secondary">✨ Fetch from TMDB</button>
-<span class="hint">Fills empty poster, backdrop, description, year, genres, director, runtime, language, trailer and cast from TMDB. IMDb rating is never changed.</span>
+<span class="hint">Fills empty poster, backdrop, description, year, genres, director, runtime, language, trailer, cast and IMDb rating automatically. A rating already entered is never changed.</span>
 </div>
 
 <p class="hint ok" id="tmdbServerNote">✅ TMDB connected via server — no API key needed in this browser.</p>
@@ -698,7 +698,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 
 <div class="tmdb-row">
 <button id="editTmdbFetch" type="button" class="secondary">✨ Fetch from TMDB</button>
-<span class="hint">Fills empty fields only, via the TMDB connection on the KaiFlix server. IMDb rating is never changed.</span>
+<span class="hint">Fills empty fields only, via the TMDB connection on the KaiFlix server. An empty IMDb rating is filled automatically; an existing rating is never changed.</span>
 </div>
 
 <div class="form-group-title">Artwork &amp; Links</div>
@@ -2726,7 +2726,40 @@ function setTmdbServerNote(ok,text){
   });
 }
 
-/* ---- TMDB fetch: fills EMPTY fields only; IMDb rating is never touched ---- */
+/* ---- TMDB fetch: fills EMPTY fields only. An empty IMDb rating is
+   filled automatically through the server OMDb lookup; a rating
+   already entered is never overwritten. ---- */
+/* IMDb id from a TMDB detail record (movie: imdb_id, TV:
+   external_ids.imdb_id), then the rating from the KaiFlix server.
+   Never throws for a missing key or unknown id: returns
+   {rating:null, notConfigured:bool} so callers degrade gracefully
+   and the rating simply stays manual. A 429 is rethrown so bulk
+   backfill pacing can pause and retry. */
+function tmdbImdbId(detail){
+  const id=(detail&&detail.imdb_id)||
+    (detail&&detail.external_ids&&detail.external_ids.imdb_id)||"";
+  return /^tt\d{7,10}$/.test(id)?id:"";
+}
+async function fetchImdbRating(imdbId){
+  if(!imdbId)return {rating:null,notConfigured:false};
+  const entered=$("password").value;
+  if(!adminUnlocked||!entered)return {rating:null,notConfigured:false};
+  let response;
+  try{
+    response=await fetch(API+"/admin/imdb-rating?imdb_id="+encodeURIComponent(imdbId),
+      {headers:{"X-Admin-Password":entered}});
+  }catch{return {rating:null,notConfigured:false};}
+  let data={};
+  try{data=await response.json();}catch{}
+  if(response.status===429){
+    const err=new Error(data.error||"OMDb rate limit hit. Wait a moment and try again.");
+    err.status=429; throw err;
+  }
+  if(!response.ok)return {rating:null,notConfigured:data.configured===false};
+  const rating=Number(data.rating);
+  return {rating:Number.isFinite(rating)&&rating>=0&&rating<=10?rating:null,
+          notConfigured:false};
+}
 /* Each inner list is one genre slot: the first name that exists in
    KaiFlix wins, so "Science Fiction" picks one of the two overlapping
    KaiFlix genres, while "Action & Adventure" can select both. */
@@ -2893,6 +2926,27 @@ async function fetchFromTmdb(cfg){
     fillField(cfg.trailerId,"trailer",meta.trailer_url);
     fillField(cfg.castId,"cast",meta.cast);
 
+    /* IMDb rating: fill only when the field is empty. */
+    let ratingNote="";
+    if($(cfg.ratingId).value.trim()){
+      skipped.push("IMDb rating");
+    }else{
+      const imdbId=tmdbImdbId(detail);
+      if(imdbId){
+        const got=await fetchImdbRating(imdbId);
+        if(got.rating!==null){
+          $(cfg.ratingId).value=got.rating.toFixed(1);
+          filled.push("IMDb rating");
+        }else if(got.notConfigured){
+          ratingNote="IMDb rating lookup is not set up on the server yet — enter the rating manually.";
+        }else{
+          ratingNote="No IMDb rating found for this title — enter it manually if you know it.";
+        }
+      }else{
+        ratingNote="TMDB has no IMDb id for this title — enter the rating manually if you know it.";
+      }
+    }
+
     /* Genres: add matches to the picker, never remove existing picks,
        never create new genres. */
     const picker=cfg.picker();
@@ -2924,7 +2978,7 @@ async function fetchFromTmdb(cfg){
     if(selectedNames.length)lines.push("Genres selected: "+selectedNames.join(", ")+".");
     if(skipped.length)lines.push("Skipped (already filled): "+skipped.join(", ")+".");
     if(unmatched.length)lines.push("Genres not in KaiFlix (not created): "+unmatched.join(", ")+".");
-    lines.push("IMDb rating was not changed — enter it manually.");
+    if(ratingNote)lines.push(ratingNote);
     msg(cfg.msgId,lines.join("\n"));
   }catch(e){
     msg(cfg.msgId,e.message,"error");
@@ -2935,14 +2989,14 @@ async function fetchFromTmdb(cfg){
 }
 $("addTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
   which:"add",buttonId:"addTmdbFetch",titleId:"title",yearId:"year",
-  categoryId:"category",posterId:"poster",backdropId:"backdrop",
+  categoryId:"category",posterId:"poster",backdropId:"backdrop",ratingId:"imdbRating",
   descriptionId:"description",directorId:"director",runtimeId:"runtime",
   languageId:"language",trailerId:"trailer",castId:"cast",msgId:"addMessage",
   picker:()=>addGenres,updatePreview:updateAddPreview
 }));
 $("editTmdbFetch").addEventListener("click",()=>fetchFromTmdb({
   which:"edit",buttonId:"editTmdbFetch",titleId:"editTitle",yearId:"editYear",
-  categoryId:"editCategory",posterId:"editPoster",backdropId:"editBackdrop",
+  categoryId:"editCategory",posterId:"editPoster",backdropId:"editBackdrop",ratingId:"editImdbRating",
   descriptionId:"editDescription",directorId:"editDirector",runtimeId:"editRuntime",
   languageId:"editLanguage",trailerId:"editTrailer",castId:"editCast",msgId:"editMessage",
   picker:()=>editGenres,updatePreview:updateEditPreview
@@ -4045,15 +4099,17 @@ $("backfillStart").addEventListener("click",async()=>{
 
   /* ---- Auto Backfill from TMDB (Missing Metadata) ----
      Fills ONLY empty fields (poster, backdrop, description, year,
-     director, runtime, language, trailer, cast, genres when empty)
-     plus broken posters found by Broken Poster Check. Never touches
-     IMDb, watch/download, quality or collections. Sequential with the
+     director, runtime, language, trailer, cast, genres when empty,
+     IMDb rating when empty) plus broken posters found by Broken
+     Poster Check. Never overwrites a saved rating, and never
+     touches watch/download, quality or collections. Sequential with the
      same pace and 429 handling as Metadata Backfill, so the page and
      TMDB stay smooth. Uses the server TMDB proxy; key never reaches
      the browser. */
   var autoRunning=false, autoStop=false;
   var FILLABLE=["poster_url","backdrop_url","description","year","director",
-    "runtime_minutes","language","trailer_url","cast","genres","broken_poster"];
+    "runtime_minutes","language","trailer_url","cast","genres","broken_poster",
+    "imdb_rating"];
   function mmLog(text){
     var li=document.createElement("li"); li.textContent=text;
     el("mmLog").append(li);
@@ -4066,6 +4122,7 @@ $("backfillStart").addEventListener("click",async()=>{
       if(empty(full[k]))m.push(k);
     });
     if(empty(full.genres))m.push("genres");
+    if(empty(full.imdb_rating))m.push("imdb_rating");
     if(brokenDone&&brokenIds[t.id]&&!empty(full.poster_url))m.push("broken_poster");
     return m;
   }
@@ -4092,13 +4149,14 @@ $("backfillStart").addEventListener("click",async()=>{
     }
     if(!confirm("Auto backfill missing metadata from TMDB?\n\n"+
       "First a deep scan checks all "+titles.length+" titles, then every incomplete title is filled from TMDB, one at a time.\n\n"+
-      "Only empty poster, backdrop, description, year, director, runtime, language, trailer, cast and genre fields are filled. Broken posters found by Broken Poster Check are replaced. Nothing already saved is overwritten, and IMDb rating, watch/download links, quality and collections are never changed.\n\n"+
+      "Only empty poster, backdrop, description, year, director, runtime, language, trailer, cast, genre and IMDb rating fields are filled. Broken posters found by Broken Poster Check are replaced. Nothing already saved is overwritten, and watch/download links, quality and collections are never changed.\n\n"+
       "Keep this tab open until it finishes. You can press Stop any time."))return;
     autoRunning=true; autoStop=false; autoSummary="";
     ["mmRefresh","mmDeep","mmBroken","mmAuto"].forEach(function(id){el(id).disabled=true;});
     el("mmAutoStop").disabled=false;
     el("mmLog").textContent="";
     var counts={updated:0,skipped:0,notFound:0,failed:0};
+    var omdbNoteShown=false;
     try{
       if(!deepDone){
         setMsg("Deep scanning "+titles.length+" titles first...");
@@ -4161,16 +4219,37 @@ $("backfillStart").addEventListener("click",async()=>{
               var gids=genreIdsFromTmdb(detail);
               if(gids.length){fills.genre_ids=gids;filledLabels.push("genre");}
             }
+            var ratingNotConfigured=false;
+            if(missing.indexOf("imdb_rating")>=0&&
+               typeof fetchImdbRating==="function"){
+              var gotRating=await fetchImdbRating(
+                typeof tmdbImdbId==="function"?tmdbImdbId(detail):"");
+              if(gotRating.rating!==null){
+                fills.imdb_rating=gotRating.rating;
+                filledLabels.push("IMDb rating");
+              }else if(gotRating.notConfigured){
+                ratingNotConfigured=true;
+                if(!omdbNoteShown){
+                  omdbNoteShown=true;
+                  mmLog("ℹ️ IMDb rating lookup is not set up on the server yet (OMDB_API_KEY secret missing) — ratings left for manual entry, everything else continues.");
+                }
+              }
+            }
             if(!Object.keys(fills).length){
-              counts.failed++;
-              mmLog("⚠ "+full.title+" — TMDB match had none of the missing metadata, left unchanged.");
+              if(ratingNotConfigured&&missing.length===1){
+                counts.skipped++;
+                mmLog("⏭ "+full.title+" — only the IMDb rating is missing and the rating lookup is not set up yet, left unchanged.");
+              }else{
+                counts.failed++;
+                mmLog("⚠ "+full.title+" — TMDB match had none of the missing metadata, left unchanged.");
+              }
               break;
             }
             var body={
               title:full.title, category:full.category,
               quality:full.quality||"WEB-DL",
               year:fills.year!==undefined?fills.year:(full.year??null),
-              imdb_rating:full.imdb_rating??null,
+              imdb_rating:fills.imdb_rating!==undefined?fills.imdb_rating:(full.imdb_rating??null),
               poster_url:fills.poster_url!==undefined?fills.poster_url:(full.poster_url??null),
               watch_url:full.watch_url??null,
               download_url:full.download_url??null

@@ -1232,7 +1232,7 @@ async function handleAdminTmdb(request, env, url, path) {
       return privateJson({ error: "Invalid TMDB id" }, 400);
     }
     tmdbPath = "/" + type + "/" + Number(idRaw);
-    params.set("append_to_response", "credits,videos");
+    params.set("append_to_response", "credits,videos,external_ids");
   } else {
     return privateJson({ error: "Not found" }, 404);
   }
@@ -1271,6 +1271,68 @@ async function handleAdminTmdb(request, env, url, path) {
   return privateJson(data);
 }
 
+
+/* ---------- ADMIN IMDb RATING (OMDb, server key, admin only) ----------
+   TMDB has no IMDb rating; its detail record carries the IMDb id
+   (movie: imdb_id, TV: external_ids.imdb_id). This endpoint turns
+   that id into a rating through OMDb. The OMDB_API_KEY secret stays
+   on the server and is never sent to the browser. Without the secret
+   it answers configured:false and the admin panel simply leaves the
+   rating for manual entry.
+   GET /api/admin/imdb-rating?imdb_id=tt1234567                  */
+async function handleAdminImdbRating(request, env, url) {
+  if (request.method !== "GET") {
+    return privateJson({ error: "Method not allowed" }, 405);
+  }
+  const imdbId = (url.searchParams.get("imdb_id") || "").trim();
+  if (!/^tt\d{7,10}$/.test(imdbId)) {
+    return privateJson({ error: "Invalid IMDb id" }, 400);
+  }
+  const key = env.OMDB_API_KEY;
+  if (!key) {
+    return privateJson({
+      configured: false,
+      error: "IMDb rating lookup is not configured on the server. Add the OMDB_API_KEY secret in Cloudflare, then try again.",
+    }, 503);
+  }
+  let response;
+  try {
+    response = await fetch(
+      "https://www.omdbapi.com/?i=" + encodeURIComponent(imdbId) +
+      "&apikey=" + encodeURIComponent(key),
+      { headers: { Accept: "application/json" } }
+    );
+  } catch {
+    return privateJson({ configured: true, error: "Could not reach OMDb. Try again in a moment." }, 502);
+  }
+  if (response.status === 429) {
+    return privateJson({ configured: true, error: "OMDb rate limit hit. Wait a moment and try again." }, 429);
+  }
+  if (response.status === 401) {
+    return privateJson({
+      configured: true,
+      error: "OMDb rejected the server API key (401). Check the OMDB_API_KEY secret in Cloudflare.",
+    }, 502);
+  }
+  if (!response.ok) {
+    return privateJson({ configured: true, error: "OMDb request failed (" + response.status + "). Try again in a moment." }, 502);
+  }
+  let data;
+  try { data = await response.json(); }
+  catch {
+    return privateJson({ configured: true, error: "OMDb sent an unreadable response. Try again." }, 502);
+  }
+  if (!data || typeof data !== "object" || data.Response !== "True") {
+    return privateJson({ configured: true, error: "OMDb could not find that IMDb id." }, 404);
+  }
+  const rating = Number(data.imdbRating);
+  return privateJson({
+    configured: true,
+    imdb_id: imdbId,
+    rating: Number.isFinite(rating) && rating >= 0 && rating <= 10
+      ? Math.round(rating * 10) / 10 : null,
+  });
+}
 
 /* ---------- USER ACCOUNTS (email+password and Google) ---------- */
 
@@ -3052,6 +3114,11 @@ export default {
       // server TMDB key, so the admin password is always required.
       const isAdminTmdbRoute = path.startsWith("/api/admin/tmdb/");
 
+      // Admin IMDb rating lookup (OMDb). Protected for every method:
+      // it spends the server OMDb key, so the admin password is
+      // always required.
+      const isAdminImdbRoute = path === "/api/admin/imdb-rating";
+
       // Visitor accounts: session-cookie routes, never admin-password routes.
       const isAuthRoute = path.startsWith("/api/auth/");
       const isUserRoute = path === "/api/user/watchlist" || path === "/api/user/recent" || path === "/api/user/theme" ||
@@ -3092,7 +3159,7 @@ export default {
         !isCommentRoute &&
         !isMessengerRoute &&
         !isNotificationRoute &&
-        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminUsersRoute || isAdminBlockedRoute || isAdminCommentsRoute || isAdminMessageReportsRoute)
+        (isWrite || isReportsRoute || isRequestsRoute || isAdminAnnouncementRoute || isAdminVerifyRoute || isAdminTmdbRoute || isAdminImdbRoute || isAdminUsersRoute || isAdminBlockedRoute || isAdminCommentsRoute || isAdminMessageReportsRoute)
       ) {
         if (!env.ADMIN_PASSWORD) {
           return json({ error: "Server configuration error" }, 500);
@@ -3144,6 +3211,9 @@ export default {
 
       if (isAdminTmdbRoute) {
         return handleAdminTmdb(request, env, url, path);
+      }
+      if (isAdminImdbRoute) {
+        return handleAdminImdbRating(request, env, url);
       }
 
       /* ---------- UPCOMING RELEASES (public, TMDB) ---------- */
