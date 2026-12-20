@@ -866,7 +866,14 @@ async function handleSitemap(request, env) {
   for (const row of rows) {
     const id = validPositiveInteger(row.id);
     if (!id) continue;
-    entries.push(`  <url>\n    <loc>${SITE_URL}/title/${id}</loc>\n  </url>`);
+    const day = typeof row.created_at === "string"
+      ? row.created_at.slice(0, 10)
+      : "";
+    entries.push(
+      `  <url>\n    <loc>${SITE_URL}/title/${id}</loc>` +
+        (/^\d{4}-\d{2}-\d{2}$/.test(day) ? `\n    <lastmod>${day}</lastmod>` : "") +
+        `\n  </url>`
+    );
   }
 
   const xml =
@@ -889,8 +896,94 @@ function addHeadTags(html, pageTitle, tags) {
 
   return html
     .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
-    .replace(/<meta\s+name=["']description["'][^>]*>\s*/i, "")
+    // The homepage tags in index.html must not survive onto a title, player
+    // or not-found page: duplicates would fight the tags injected below.
+    .replace(/<meta\s+name=["'](?:description|robots|twitter:[^"']*)["'][^>]*>\s*/gi, "")
+    .replace(/<meta\s+property=["']og:[^"']*["'][^>]*>\s*/gi, "")
+    .replace(/<link\s+rel=["']canonical["'][^>]*>\s*/gi, "")
+    .replace(/<script\s+type=["']application\/ld\+json["']\s+id=["']seo-jsonld["'][\s\S]*?<\/script>\s*/i, "")
     .replace(/<\/head>/i, () => `${tags}\n</head>`);
+}
+
+// Meta description for a title: its own description cut at a word boundary,
+// or a short generated line when it has none. Mirrored in index.html
+// (seoSummaryFor) so in-app navigation shows the same summary.
+function seoSummary(row) {
+  const name = plainText(row.title) || "KaiFlix";
+  const year = Number.isInteger(row.year) ? row.year : null;
+  let summary = plainText(row.description);
+
+  if (summary.length > 155) {
+    summary = summary.slice(0, 154);
+    const cut = summary.lastIndexOf(" ");
+    if (cut > 80) summary = summary.slice(0, cut);
+    summary = summary.trimEnd() + "…";
+  }
+
+  if (!summary) {
+    summary = `${name}${year ? ` (${year})` : ""} — ${plainText(row.category) || "Title"} on KaiFlix.`;
+  }
+
+  return summary;
+}
+
+function seoPeople(value, limit) {
+  return plainText(value)
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, limit)
+    .map((name) => ({ "@type": "Person", name }));
+}
+
+// Movie/TVSeries + breadcrumb structured data, built only from fields the
+// detail page already shows. The IMDb rating is deliberately not marked up
+// as an aggregateRating: it is IMDb's score, not a KaiFlix rating with a
+// review count, and inventing one would be misleading markup.
+function titleJsonLdTag(row, genreNames, address, summary, poster) {
+  const name = plainText(row.title) || "KaiFlix";
+  const isMovie = row.category === "Movie";
+
+  const work = {
+    "@type": isMovie ? "Movie" : "TVSeries",
+    name,
+    url: address,
+    description: plainText(row.description).slice(0, 500) || summary,
+  };
+
+  if (poster) work.image = poster;
+  if (Number.isInteger(row.year)) work.datePublished = String(row.year);
+  if (genreNames.length) work.genre = genreNames;
+
+  const directors = seoPeople(row.director, 5);
+  if (directors.length) work.director = directors;
+
+  const actors = seoPeople(row.cast, 10);
+  if (actors.length) work.actor = actors;
+
+  if (isMovie && Number.isInteger(row.runtime_minutes) && row.runtime_minutes > 0) {
+    work.duration = `PT${row.runtime_minutes}M`;
+  }
+
+  if (plainText(row.language)) work.inLanguage = plainText(row.language);
+
+  const data = {
+    "@context": "https://schema.org",
+    "@graph": [
+      work,
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+          { "@type": "ListItem", position: 2, name, item: address },
+        ],
+      },
+    ],
+  };
+
+  // Escape "<" so a title or description can never close the script tag.
+  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+  return `<script type="application/ld+json" id="seo-jsonld">${json}</script>`;
 }
 
 async function handleTitlePage(request, env, id) {
@@ -905,7 +998,8 @@ async function handleTitlePage(request, env, id) {
   if (id) {
     try {
       row = await env.DB.prepare(
-        `SELECT id, title, category, year, poster_url, description
+        `SELECT id, title, category, year, poster_url, description,
+                director, runtime_minutes, language, "cast"
          FROM titles WHERE id = ?`
       ).bind(id).first();
     } catch (error) {
@@ -944,20 +1038,28 @@ async function handleTitlePage(request, env, id) {
   const year = Number.isInteger(row.year) ? row.year : null;
   const category = plainText(row.category);
   const address = `${SITE_URL}/title/${row.id}`;
-
-  let summary = plainText(row.description);
-
-  if (summary.length > 155) summary = `${summary.slice(0, 154).trimEnd()}…`;
-
-  if (!summary) {
-    summary = `${name}${year ? ` (${year})` : ""} — ${category || "Title"} on KaiFlix.`;
-  }
-
+  const summary = seoSummary(row);
   const pageTitle = `${name}${year ? ` (${year})` : ""} | KaiFlix`;
   const poster = validUrl(row.poster_url);
 
+  // Genres for the structured data: one small indexed query. A taxonomy
+  // problem must never break the page, so this falls back to no genres.
+  let genreNames = [];
+  try {
+    const result = await env.DB.prepare(
+      `SELECT x.name FROM title_genres l
+       JOIN genres x ON x.id = l.genre_id
+       WHERE l.title_id = ?
+       ORDER BY x.name COLLATE NOCASE`
+    ).bind(row.id).all();
+    genreNames = result.results.map((g) => plainText(g.name)).filter(Boolean);
+  } catch {
+    genreNames = [];
+  }
+
   const tags = [
     `<meta name="description" content="${escapeHtml(summary)}">`,
+    `<meta name="robots" content="index, follow, max-image-preview:large">`,
     `<link rel="canonical" href="${address}">`,
     `<meta property="og:site_name" content="KaiFlix">`,
     `<meta property="og:type" content="${category === "Movie" ? "video.movie" : "video.tv_show"}">`,
@@ -965,7 +1067,13 @@ async function handleTitlePage(request, env, id) {
     `<meta property="og:description" content="${escapeHtml(summary)}">`,
     `<meta property="og:url" content="${address}">`,
     poster ? `<meta property="og:image" content="${escapeHtml(poster)}">` : "",
-    `<meta name="twitter:card" content="summary">`,
+    poster ? `<meta property="og:image:alt" content="${escapeHtml(name)} poster">` : "",
+    `<meta name="twitter:card" content="${poster ? "summary_large_image" : "summary"}">`,
+    `<meta name="twitter:title" content="${escapeHtml(pageTitle)}">`,
+    `<meta name="twitter:description" content="${escapeHtml(summary)}">`,
+    poster ? `<meta name="twitter:image" content="${escapeHtml(poster)}">` : "",
+    poster ? `<meta name="twitter:image:alt" content="${escapeHtml(name)} poster">` : "",
+    titleJsonLdTag(row, genreNames, address, summary, poster),
   ].filter(Boolean).join("\n");
 
   html = addHeadTags(html, pageTitle, tags);
@@ -3044,16 +3152,25 @@ export default {
 
       // Player addresses (/watch/ID and /watch/episode/ID) serve the app
       // shell; the page itself loads the title and embeds the player.
+      // The player is a thin duplicate of the title page, so it carries
+      // noindex (robots.txt leaves it crawlable so engines can read that).
       if (/^\/watch\/(\d+|episode\/\d+)\/?$/.test(path)) {
         if (!env.ASSETS) {
           return new Response("Not found", { status: 404 });
         }
         const shell = await env.ASSETS.fetch(new Request(`${SITE_URL}/`, { method: "GET" }));
-        const shellHeaders = new Headers(shell.headers);
-        shellHeaders.set("Cache-Control", "no-cache, must-revalidate");
-        return new Response(request.method === "HEAD" ? null : shell.body, {
+        if (!shell.ok) return shell;
+        const html = addHeadTags(
+          await shell.text(),
+          "KaiFlix | Movies, Series & Anime",
+          `<meta name="robots" content="noindex, follow">`
+        );
+        return new Response(request.method === "HEAD" ? null : html, {
           status: shell.status,
-          headers: shellHeaders,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-cache, must-revalidate",
+          },
         });
       }
     }
@@ -3072,6 +3189,7 @@ export default {
             "Cache-Control",
             isAdmin ? "no-store" : "no-cache, must-revalidate"
           );
+          if (isAdmin) assetHeaders.set("X-Robots-Tag", "noindex, nofollow");
           if (path === "/sw.js") {
             assetHeaders.set("Content-Type", "text/javascript; charset=utf-8");
             assetHeaders.set("Service-Worker-Allowed", "/");

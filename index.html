@@ -4,8 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#030b16">
-<meta name="description" content="Discover Movies, TV Series and Anime on KaiFlix.">
+<meta name="description" content="Discover movies, TV series and anime on KaiFlix — posters, IMDb ratings, trailers, seasons and episodes in one catalog.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://kaiflix.bond/">
+<meta property="og:site_name" content="KaiFlix">
+<meta property="og:type" content="website">
+<meta property="og:title" content="KaiFlix | Movies, Series &amp; Anime">
+<meta property="og:description" content="Discover movies, TV series and anime on KaiFlix — posters, IMDb ratings, trailers, seasons and episodes in one catalog.">
+<meta property="og:url" content="https://kaiflix.bond/">
+<meta property="og:image" content="https://kaiflix.bond/favicon.png">
+<meta property="og:image:alt" content="KaiFlix logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="KaiFlix | Movies, Series &amp; Anime">
+<meta name="twitter:description" content="Discover movies, TV series and anime on KaiFlix — posters, IMDb ratings, trailers, seasons and episodes in one catalog.">
+<meta name="twitter:image" content="https://kaiflix.bond/favicon.png">
 <title>KaiFlix | Movies, Series &amp; Anime</title>
+<script type="application/ld+json" id="seo-jsonld">
+{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"KaiFlix","url":"https://kaiflix.bond/","description":"Discover movies, TV series and anime on KaiFlix — posters, IMDb ratings, trailers, seasons and episodes in one catalog.","inLanguage":"en"},{"@type":"Organization","name":"KaiFlix","url":"https://kaiflix.bond/","logo":"https://kaiflix.bond/favicon.png"}]}
+</script>
 
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/favicon.png">
@@ -2988,6 +3004,174 @@ function pageTitleFor(t) {
   return (t.title || "KaiFlix") + (t.year ? " (" + t.year + ")" : "") + " | KaiFlix";
 }
 
+/* ---------- SEO meta sync for in-app navigation ----------
+   Direct visits get these tags from the Worker (see handleTitlePage in
+   worker.js). When a visitor moves inside the app instead, the address
+   changes without a page load, so the same tags are updated here from
+   data already on the page. No extra requests, nothing visible changes. */
+const SEO_SITE_URL = "https://kaiflix.bond";
+const SEO_HOME_DESCRIPTION = "Discover movies, TV series and anime on KaiFlix — posters, IMDb ratings, trailers, seasons and episodes in one catalog.";
+const SEO_HOME_JSONLD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "name": "KaiFlix", "url": SEO_SITE_URL + "/",
+      "description": SEO_HOME_DESCRIPTION, "inLanguage": "en" },
+    { "@type": "Organization", "name": "KaiFlix", "url": SEO_SITE_URL + "/",
+      "logo": SEO_SITE_URL + "/favicon.png" }
+  ]
+};
+
+function seoUpsertMeta(attr, key, content) {
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+  if (content === null || content === undefined || content === "") {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement("meta");
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute("content", content);
+}
+
+// Sets every search/social tag for the page now on screen. A null canonical
+// removes the tag (player and not-found pages must not claim another address).
+function setSeoMeta({ title, description, canonical, image, imageAlt, type, robots, jsonLd, twitterCard }) {
+  document.title = title;
+  seoUpsertMeta("name", "description", description);
+  seoUpsertMeta("name", "robots", robots || "index, follow, max-image-preview:large");
+
+  let link = document.head.querySelector('link[rel="canonical"]');
+  if (canonical) {
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "canonical";
+      document.head.appendChild(link);
+    }
+    link.href = canonical;
+  } else if (link) {
+    link.remove();
+  }
+
+  seoUpsertMeta("property", "og:site_name", "KaiFlix");
+  seoUpsertMeta("property", "og:type", type || "website");
+  seoUpsertMeta("property", "og:title", title);
+  seoUpsertMeta("property", "og:description", description);
+  seoUpsertMeta("property", "og:url", canonical);
+  seoUpsertMeta("property", "og:image", image);
+  seoUpsertMeta("property", "og:image:alt", image ? (imageAlt || title) : null);
+  seoUpsertMeta("name", "twitter:card", twitterCard || (image ? "summary_large_image" : "summary"));
+  seoUpsertMeta("name", "twitter:title", title);
+  seoUpsertMeta("name", "twitter:description", description);
+  seoUpsertMeta("name", "twitter:image", image);
+  seoUpsertMeta("name", "twitter:image:alt", image ? (imageAlt || title) : null);
+
+  let script = document.getElementById("seo-jsonld");
+  if (jsonLd) {
+    if (!script) {
+      script = document.createElement("script");
+      script.type = "application/ld+json";
+      script.id = "seo-jsonld";
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify(jsonLd);
+  } else if (script) {
+    script.remove();
+  }
+}
+
+function resetSeoMeta() {
+  setSeoMeta({
+    title: DEFAULT_PAGE_TITLE,
+    description: SEO_HOME_DESCRIPTION,
+    canonical: SEO_SITE_URL + "/",
+    image: SEO_SITE_URL + "/favicon.png",
+    imageAlt: "KaiFlix logo",
+    type: "website",
+    twitterCard: "summary",
+    jsonLd: SEO_HOME_JSONLD
+  });
+}
+
+function seoPlainText(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
+}
+
+// Same summary rule as the Worker: the description cut at a word boundary,
+// or a short generated line when the title has no description.
+function seoSummaryFor(t) {
+  let summary = seoPlainText(t.description);
+  if (summary.length > 155) {
+    summary = summary.slice(0, 154);
+    const cut = summary.lastIndexOf(" ");
+    if (cut > 80) summary = summary.slice(0, cut);
+    summary = summary.trimEnd() + "…";
+  }
+  if (!summary) {
+    const name = seoPlainText(t.title) || "KaiFlix";
+    summary = name + (t.year ? " (" + t.year + ")" : "") + " — " +
+      (seoPlainText(t.category) || "Title") + " on KaiFlix.";
+  }
+  return summary;
+}
+
+function seoPeople(value, limit) {
+  return seoPlainText(value).split(",").map(s => s.trim()).filter(Boolean)
+    .slice(0, limit).map(name => ({ "@type": "Person", "name": name }));
+}
+
+function syncTitleSeo(t) {
+  const name = seoPlainText(t.title) || "KaiFlix";
+  const address = SEO_SITE_URL + "/title/" + encodeURIComponent(t.id);
+  const summary = seoSummaryFor(t);
+  const poster = typeof t.poster_url === "string" && /^https?:\/\//i.test(t.poster_url.trim())
+    ? t.poster_url.trim() : null;
+  const isMovie = t.category === "Movie";
+  const genres = Array.isArray(t.genres)
+    ? t.genres.map(g => seoPlainText(g && g.name)).filter(Boolean) : [];
+  const directors = seoPeople(t.director, 5);
+  const actors = seoPeople(t.cast, 10);
+
+  // Movie/TVSeries structured data from fields already shown on the page.
+  // The IMDb rating is deliberately not marked up as an aggregateRating:
+  // it is IMDb's score, not a KaiFlix rating with a review count.
+  const work = {
+    "@type": isMovie ? "Movie" : "TVSeries",
+    "name": name,
+    "url": address,
+    "description": seoPlainText(t.description).slice(0, 500) || summary
+  };
+  if (poster) work.image = poster;
+  if (t.year) work.datePublished = String(t.year);
+  if (genres.length) work.genre = genres;
+  if (directors.length) work.director = directors;
+  if (actors.length) work.actor = actors;
+  if (isMovie && Number.isInteger(t.runtime_minutes) && t.runtime_minutes > 0) {
+    work.duration = "PT" + t.runtime_minutes + "M";
+  }
+  if (seoPlainText(t.language)) work.inLanguage = seoPlainText(t.language);
+
+  setSeoMeta({
+    title: pageTitleFor(t),
+    description: summary,
+    canonical: address,
+    image: poster,
+    imageAlt: name + " poster",
+    type: isMovie ? "video.movie" : "video.tv_show",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@graph": [work, {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": SEO_SITE_URL + "/" },
+          { "@type": "ListItem", "position": 2, "name": name, "item": address }
+        ]
+      }]
+    }
+  });
+}
+
 // Moves to a new address (for example /title/5) and shows that page.
 // The address stays exactly as given, so it can be copied, shared and refreshed.
 function navigateTo(address) {
@@ -4352,7 +4536,7 @@ function setBreadcrumb(items) {
 
 function showCatalog() {
   routeToken++;
-  document.title = DEFAULT_PAGE_TITLE;
+  resetSeoMeta();
   setReportContext("", "");
   detail.style.display = "none";
   collectionsSection.style.display = "none";
@@ -5043,7 +5227,7 @@ function appendMoreLikeThis(t) {
 function renderMovieDetails(t) {
   window.scrollTo({top: 0, left: 0, behavior: "auto"});
   setReportContext(t.category, t.title);
-  document.title = pageTitleFor(t);
+  syncTitleSeo(t);
 
   setBreadcrumb([
     {label:"Home",action:goHome},
@@ -5240,7 +5424,7 @@ async function openTitle(id) {
     ]);
 
     setReportContext(t.category, t.title);
-    document.title = pageTitleFor(t);
+    syncTitleSeo(t);
 
     const layout = document.createElement("div");
     layout.className = "detail-layout";
@@ -6013,6 +6197,25 @@ document.getElementById("playerBackBtn").addEventListener("click", () => {
 function route() {
   if (!/^\/watch\/(\d+|episode\/\d+)\/?$/.test(location.pathname)) {
     document.body.classList.remove("player-mode");
+  }
+
+  const isTitleRoute = location.hash.startsWith("#title/") ||
+    /^\/title\/\d+\/?$/.test(location.pathname);
+  const isWatchRoute = /^\/watch\/(\d+|episode\/\d+)\/?$/.test(location.pathname) &&
+    !location.hash;
+
+  if (isWatchRoute) {
+    setSeoMeta({
+      title: DEFAULT_PAGE_TITLE,
+      description: SEO_HOME_DESCRIPTION,
+      canonical: null,
+      image: null,
+      type: "website",
+      robots: "noindex, follow",
+      jsonLd: null
+    });
+  } else if (!isTitleRoute) {
+    resetSeoMeta();
   }
   let hash;
 

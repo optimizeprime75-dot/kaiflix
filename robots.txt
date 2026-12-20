@@ -1,7 +1,16 @@
 User-agent: *
 Allow: /
-Disallow: /admin.html
 
-# The /api/ folder is NOT blocked on purpose: search engines need it to show the pages.
+# Admin panel and private APIs are never for search engines.
+Disallow: /admin
+Disallow: /admin.html
+Disallow: /api/admin/
+Disallow: /api/auth/
+Disallow: /api/user/
+
+# The public /api/ routes (titles, genres, collections) stay crawlable on
+# purpose: search engines need them to render the pages.
+# /watch/ player pages also stay crawlable so engines can read the noindex
+# tag the Worker puts on them; blocking them here would hide that tag.
 
 Sitemap: https://kaiflix.bond/sitemap.xml
