@@ -1157,6 +1157,55 @@ body.player-mode header,body.player-mode footer,body.player-mode .report-fab{dis
   color:#c7d3e2;font-size:15px;line-height:1.6;text-align:center;pointer-events:none}
 .player-status:empty{display:none}
 @media(max-width:700px){.player-topbar{padding-left:12px;padding-right:12px}}
+
+/* ===== Compact filters: small button by search, bottom-sheet panel ===== */
+.search{padding-right:118px}
+.filter-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);z-index:5;
+  display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;cursor:pointer;
+  color:#e8f2fa;font:inherit;font-size:12px;font-weight:850;
+  background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(6,16,30,.55);
+  border:1px solid rgba(var(--th-rgb,34,211,238),.45);box-shadow:var(--lg-rim);
+  transition:border-color .2s,background .2s,transform .2s}
+.filter-toggle:hover{border-color:rgba(var(--th-rgb,34,211,238),.85);background:rgba(var(--th-rgb,34,211,238),.16)}
+.filter-toggle:active{transform:translateY(-50%) scale(.97)}
+.filter-toggle svg{width:14px;height:14px;flex:none}
+.filter-toggle .filter-count{display:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
+  align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:900;background:var(--accent-grad)}
+.filter-toggle.has-active .filter-count{display:inline-flex}
+.filters .filter-toggle-inline{position:static;transform:none;margin-left:auto}
+.filters .filter-toggle-inline:active{transform:scale(.97)}
+.filter-sheet-backdrop{position:fixed;inset:0;z-index:118;background:rgba(2,8,18,.62);
+  opacity:0;pointer-events:none;transition:opacity .25s}
+.filter-sheet-backdrop.open{opacity:1;pointer-events:auto}
+.filter-sheet{position:fixed;left:50%;bottom:0;z-index:119;width:min(680px,100%);
+  transform:translate(-50%,105%);transition:transform .32s cubic-bezier(.32,.72,.24,1);
+  border-radius:26px 26px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));
+  background:linear-gradient(165deg,rgba(var(--th-rgb,34,211,238),.13),rgba(255,255,255,.03)),rgba(7,19,36,.97);
+  border:1px solid rgba(255,255,255,.16);border-bottom:none;box-shadow:var(--lg-rim),0 -18px 50px rgba(0,0,0,.55)}
+.filter-sheet.open{transform:translate(-50%,0)}
+.filter-sheet-grab{width:44px;height:5px;border-radius:99px;background:rgba(255,255,255,.28);margin:2px auto 12px}
+.filter-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.filter-sheet-head h3{margin:0;font-size:17px;font-weight:900;color:#fff}
+.filter-sheet-head p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.filter-sheet-close{width:36px;height:36px;flex:none;border-radius:50%;cursor:pointer;color:#e8f2fa;font-size:15px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}
+.filter-sheet .filter-bar{margin:8px 0 0;padding:0;background:none;border:none;box-shadow:none}
+.filter-sheet .filter-field{flex:1 1 calc(50% - 8px)}
+.filter-sheet .filter-field select{max-width:none;width:100%}
+.filter-sheet .filter-clear{flex:1 1 100%}
+.filter-sheet-apply{width:100%;margin-top:14px;padding:13px;border:none;border-radius:999px;cursor:pointer;
+  color:#fff;font:inherit;font-size:14px;font-weight:900;background:var(--accent-grad);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 26px rgba(0,0,0,.35)}
+.filter-sheet-apply:active{transform:scale(.985)}
+body.filter-sheet-open{overflow:hidden}
+@media (min-width:760px){
+  .filter-sheet{bottom:28px;border-radius:26px;border-bottom:1px solid rgba(255,255,255,.16);
+    transform:translate(-50%,calc(105% + 28px))}
+  .filter-sheet.open{transform:translate(-50%,0)}
+}
+@media (prefers-reduced-motion:reduce){
+  .filter-sheet,.filter-sheet-backdrop,.filter-toggle{transition:none}
+}
 </style>
 <style id="authStyles">
 /* User account: nav entry + liquid glass auth modal (no per-card blur) */
@@ -2003,6 +2052,7 @@ html{scroll-padding-top:96px;scroll-padding-bottom:24px}
   <div class="search-wrap">
     <span class="search-icon" aria-hidden="true">⌕</span>
     <input class="search" id="search" type="search" placeholder="Search movies, series or anime..." aria-label="Search titles" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="searchSuggest" aria-autocomplete="list">
+    <button type="button" class="filter-toggle" data-filter-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="filterSheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>Filter<span class="filter-count" aria-hidden="true">0</span></button>
     <div class="search-suggest" id="searchSuggest" role="listbox" aria-label="Search suggestions" hidden></div>
   </div>
   <div class="carousel" id="carousel" aria-label="Featured titles"></div>
@@ -2028,9 +2078,10 @@ html{scroll-padding-top:96px;scroll-padding-bottom:24px}
       <button type="button" data-cat="Movie">Movies</button>
       <button type="button" data-cat="TV Series">TV Series</button>
       <button type="button" data-cat="Anime">Anime</button>
+      <button type="button" class="filter-toggle filter-toggle-inline" data-filter-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="filterSheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>Filter<span class="filter-count" aria-hidden="true">0</span></button>
     </div>
 
-    <div class="filter-bar" aria-label="Filter and sort titles">
+    <!--filter-bar-home--><div class="filter-bar" id="filterBar" aria-label="Filter and sort titles">
       <div class="filter-field">
         <label for="genreFilter">Genre</label>
         <select id="genreFilter">
@@ -2070,6 +2121,17 @@ html{scroll-padding-top:96px;scroll-padding-bottom:24px}
         </select>
       </div>
       <button type="button" class="filter-clear" id="clearFilters">Clear Filters</button>
+    </div>
+
+    <div class="filter-sheet-backdrop" id="filterSheetBackdrop" aria-hidden="true"></div>
+    <div class="filter-sheet" id="filterSheet" role="dialog" aria-modal="true" aria-label="Filter and sort titles" aria-hidden="true">
+      <div class="filter-sheet-grab" aria-hidden="true"></div>
+      <div class="filter-sheet-head">
+        <div><h3>Filter &amp; Sort</h3><p>Genre, year, rating, quality and order.</p></div>
+        <button type="button" class="filter-sheet-close" id="filterSheetClose" aria-label="Close filters">✕</button>
+      </div>
+      <div id="filterSheetBody"></div>
+      <button type="button" class="filter-sheet-apply" id="filterSheetApply">Show Results</button>
     </div>
 
     <p id="status" role="status">Loading catalog...</p>
@@ -3305,7 +3367,7 @@ function openSeriesPage(t) {
 
 function setCategory(value) {
   category = value;
-  document.querySelectorAll(".filters button").forEach(btn => {
+  document.querySelectorAll(".filters button[data-cat]").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.cat === value);
   });
   document.querySelectorAll("nav a, .header-quick a").forEach(link => {
@@ -6448,7 +6510,7 @@ collectionsBackBtn.addEventListener("click", () => {
 
 collectionCatalogBtn.addEventListener("click", goHome);
 
-document.querySelectorAll(".filters button").forEach(btn => {
+document.querySelectorAll(".filters button[data-cat]").forEach(btn => {
   btn.addEventListener("click", () => setCategory(btn.dataset.cat));
 });
 
@@ -8934,6 +8996,69 @@ initAccount();
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(schedule);
   schedule();setTimeout(schedule,120);setTimeout(schedule,600);
   window.__navPillPlace=schedule;
+})();
+</script>
+
+<script>
+(function(){
+  var bar=document.getElementById('filterBar'),
+      sheet=document.getElementById('filterSheet'),
+      backdrop=document.getElementById('filterSheetBackdrop'),
+      body=document.getElementById('filterSheetBody'),
+      toggles=[].slice.call(document.querySelectorAll('[data-filter-toggle]')),
+      lastFocus=null;
+  if(!bar||!sheet||!backdrop||!body||!toggles.length)return;
+  // Park the bar inside the sheet from the start: page stays clean,
+  // same element/IDs/listeners, so filtering works exactly as before.
+  body.appendChild(bar);
+  function activeCount(){
+    var n=0;
+    ['genreFilter','yearFilter','ratingFilter','qualityFilter'].forEach(function(id){
+      var el=document.getElementById(id); if(el&&el.value)n++;
+    });
+    var sort=document.getElementById('sortSelect');
+    if(sort&&sort.value&&sort.value!=='latest')n++;
+    return n;
+  }
+  function syncBadge(){
+    var n=activeCount();
+    toggles.forEach(function(t){
+      t.classList.toggle('has-active',n>0);
+      var c=t.querySelector('.filter-count'); if(c)c.textContent=n;
+      t.setAttribute('aria-label',n?('Filter, '+n+' active'):'Filter');
+    });
+  }
+  function openSheet(){
+    lastFocus=document.activeElement;
+    sheet.classList.add('open'); backdrop.classList.add('open');
+    sheet.setAttribute('aria-hidden','false');
+    document.body.classList.add('filter-sheet-open');
+    toggles.forEach(function(t){t.setAttribute('aria-expanded','true')});
+    var first=sheet.querySelector('select'); if(first)first.focus({preventScroll:true});
+  }
+  function closeSheet(scrollToCatalog){
+    sheet.classList.remove('open'); backdrop.classList.remove('open');
+    sheet.setAttribute('aria-hidden','true');
+    document.body.classList.remove('filter-sheet-open');
+    toggles.forEach(function(t){t.setAttribute('aria-expanded','false')});
+    syncBadge();
+    if(scrollToCatalog){
+      var cat=document.getElementById('catalog');
+      if(cat)cat.scrollIntoView({behavior:'smooth',block:'start'});
+    } else if(lastFocus&&lastFocus.focus){ lastFocus.focus({preventScroll:true}); }
+  }
+  toggles.forEach(function(t){t.addEventListener('click',openSheet)});
+  backdrop.addEventListener('click',function(){closeSheet(false)});
+  document.getElementById('filterSheetClose').addEventListener('click',function(){closeSheet(false)});
+  document.getElementById('filterSheetApply').addEventListener('click',function(){closeSheet(true)});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&sheet.classList.contains('open'))closeSheet(false);
+  });
+  ['genreFilter','yearFilter','ratingFilter','qualityFilter','sortSelect','clearFilters'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el){el.addEventListener('change',syncBadge);el.addEventListener('click',function(){setTimeout(syncBadge,0)});}
+  });
+  syncBadge();
 })();
 </script>
 </body>
