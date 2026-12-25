@@ -1172,8 +1172,6 @@ body.player-mode header,body.player-mode footer,body.player-mode .report-fab{dis
 .filter-toggle .filter-count{display:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
   align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:900;background:var(--accent-grad)}
 .filter-toggle.has-active .filter-count{display:inline-flex}
-.filters .filter-toggle-inline{position:static;transform:none;margin-left:auto}
-.filters .filter-toggle-inline:active{transform:scale(.97)}
 .filter-sheet-backdrop{position:fixed;inset:0;z-index:118;background:rgba(2,8,18,.62);
   opacity:0;pointer-events:none;transition:opacity .25s}
 .filter-sheet-backdrop.open{opacity:1;pointer-events:auto}
@@ -2078,7 +2076,6 @@ html{scroll-padding-top:96px;scroll-padding-bottom:24px}
       <button type="button" data-cat="Movie">Movies</button>
       <button type="button" data-cat="TV Series">TV Series</button>
       <button type="button" data-cat="Anime">Anime</button>
-      <button type="button" class="filter-toggle filter-toggle-inline" data-filter-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="filterSheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>Filter<span class="filter-count" aria-hidden="true">0</span></button>
     </div>
 
     <!--filter-bar-home--><div class="filter-bar" id="filterBar" aria-label="Filter and sort titles">
