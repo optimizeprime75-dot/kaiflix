@@ -1854,7 +1854,7 @@ body.comments-sheet-locked{overflow:hidden}
 /* Theme is members-only: guests always get the default cyan. A saved
    theme is applied early only when this device last had a member session
    (flag set on login, cleared on logout); auth check confirms after load. */
-(function(){try{var t=localStorage.getItem("kaiflixTheme");var member=localStorage.getItem("kaiflixMember")==="1";var ok=["cyan","red","purple","green","gold","pink","orange","teal","indigo","rose","lime","silver"];document.documentElement.dataset.theme=(member&&ok.indexOf(t)>=0)?t:"cyan";}catch(e){document.documentElement.dataset.theme="cyan";}})();
+(function(){try{var t=localStorage.getItem("kaiflixTheme");var member=localStorage.getItem("kaiflixMember")==="1";var ok=["cyan","red","purple","green","gold","pink","orange","teal","indigo","rose","lime","silver"];if(member)document.documentElement.classList.add("kf-member");document.documentElement.dataset.theme=(member&&ok.indexOf(t)>=0)?t:"cyan";}catch(e){document.documentElement.dataset.theme="cyan";}})();
 </script>
 
 <style id="slidingPillStyles">
@@ -1882,6 +1882,45 @@ nav a.active .nav-ico{transform:scale(1.08)}
 @media(prefers-reduced-motion:reduce){
   .nav-pill{transition:opacity .2s ease}
   nav a.active .nav-ico{animation:none}
+}
+</style>
+
+<style id="fiveFixesStyles">
+/* Five-fixes preview: count label, Sci-Fi merge, badge/bookmark
+   overlap, member-only watchlist, sticky header / bottom nav space.
+   No new backdrop blur; colours stay on the existing theme variables. */
+
+/* Fix 3: long quality/type badge must never run under the bookmark.
+   Cap its width to the space left of the 34px bookmark and let it
+   wrap onto two readable lines on narrow row cards. Guests have no
+   bookmark (fix 4), so their badge may use the full poster width. */
+.poster .badge-pos{max-width:calc(100% - 52px);white-space:normal;
+  overflow-wrap:anywhere;line-height:1.25;text-align:left;
+  font-size:8.5px;letter-spacing:.3px;padding:4px 6px}
+html:not(.kf-member) .poster .badge-pos{max-width:calc(100% - 12px)}
+
+/* Fix 4: watchlist is members-only. Hide every entry point for
+   guests: desktop/bottom nav, header quick link, hamburger menu,
+   card bookmark and detail-page button. Members keep all of it. */
+html:not(.kf-member) nav a[data-nav-watchlist],
+html:not(.kf-member) .header-quick a[data-quick-watchlist],
+html:not(.kf-member) .menu-item[data-menu-watchlist],
+html:not(.kf-member) .watchlist-btn,
+html:not(.kf-member) .watchlist-detail-btn{display:none!important}
+
+/* Fix 5: anchors clear the sticky header, and the last content
+   clears the fixed mobile bottom nav (including the safe area,
+   which the old fixed 82px body padding ignored). */
+html{scroll-padding-top:96px;scroll-padding-bottom:24px}
+#catalog,#detail,#collections,#upcomingPage,#watchlistPage,
+.row-section{scroll-margin-top:96px}
+@media(max-width:700px){
+  html{scroll-padding-top:84px;
+    scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+  #catalog,#detail,#collections,#upcomingPage,#watchlistPage,
+  .row-section{scroll-margin-top:84px}
+  body{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+  body.player-mode{padding-bottom:0}
 }
 </style>
 </head>
@@ -2672,6 +2711,56 @@ const BOOKMARK_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
   '<path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
 
+/* Watchlist is members-only (fix 4). The early script adds .kf-member
+   for a returning member so the UI does not flash; the auth check
+   then confirms or clears it through setKfMemberState. Guests never
+   see the nav/quick/menu entries or bookmark buttons (CSS above),
+   and a guest opening #watchlist gets the login prompt instead. */
+let kfIsMember = document.documentElement.classList.contains("kf-member");
+let kfMemberResolved = false;
+let kfMemberWaiters = [];
+let kfWatchlistPromptPending = false;
+
+function setKfMemberState(isMember) {
+  kfIsMember = Boolean(isMember);
+  kfMemberResolved = true;
+  document.documentElement.classList.toggle("kf-member", kfIsMember);
+  kfMemberWaiters.splice(0).forEach(resolve => resolve(kfIsMember));
+  // Nav width changes when Watchlist appears/disappears; let the
+  // sliding pill re-place itself.
+  window.dispatchEvent(new Event("resize"));
+  if (!kfIsMember &&
+      (kfWatchlistPromptPending || location.hash === "#watchlist")) {
+    promptGuestWatchlistLogin();
+  }
+}
+
+function waitKfMemberState() {
+  if (kfMemberResolved) return Promise.resolve(kfIsMember);
+  return Promise.race([
+    new Promise(resolve => kfMemberWaiters.push(resolve)),
+    // Auth check should answer long before this; the timeout only
+    // stops #watchlist hanging forever if it never does.
+    new Promise(resolve => setTimeout(() => resolve(kfIsMember), 4000))
+  ]);
+}
+
+function promptGuestWatchlistLogin() {
+  kfWatchlistPromptPending = false;
+  if (location.hash === "#watchlist") {
+    history.replaceState(null, "", "/#catalog");
+    lastRouteKey = location.pathname + location.search + location.hash;
+  }
+  showCatalog();
+  if (typeof openAuth === "function") {
+    openAuth();
+    const msg = document.getElementById("authMsg");
+    if (msg) msg.textContent = "Log in to use My Watchlist.";
+  } else {
+    kfWatchlistPromptPending = true;
+  }
+}
+
 function readStoredIds(key) {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(key) || "[]");
@@ -2758,13 +2847,22 @@ function showWatchlist() {
 }
 
 async function openWatchlistPage() {
+  const member = await waitKfMemberState();
+  if (!member) {
+    promptGuestWatchlistLogin();
+    return;
+  }
   await ensureTitlesLoaded();
   showWatchlist();
 }
 
 function openWatchlist(event) {
   if (event) event.preventDefault();
-  if (location.hash === "#watchlist") showWatchlist();
+  if (kfMemberResolved && !kfIsMember) {
+    promptGuestWatchlistLogin();
+    return;
+  }
+  if (location.hash === "#watchlist") openWatchlistPage();
   else navigateTo("/#watchlist");
 }
 
@@ -2785,6 +2883,10 @@ function updateWatchlistButtons() {
 }
 
 function toggleWatchlist(t) {
+  if (kfMemberResolved && !kfIsMember) {
+    promptGuestWatchlistLogin();
+    return;
+  }
   const id = Number(t.id);
   if (!Number.isSafeInteger(id) || id <= 0) return;
 
@@ -3129,7 +3231,8 @@ function syncTitleSeo(t) {
     ? t.poster_url.trim() : null;
   const isMovie = t.category === "Movie";
   const genres = Array.isArray(t.genres)
-    ? t.genres.map(g => seoPlainText(g && g.name)).filter(Boolean) : [];
+    ? [...new Set(t.genres.map(g => canonicalGenreName(seoPlainText(g && g.name)))
+        .filter(Boolean))] : [];
   const directors = seoPeople(t.director, 5);
   const actors = seoPeople(t.cast, 10);
 
@@ -3683,11 +3786,24 @@ function addTaxonomyName(map, titleId, name) {
   map.get(id).add(name);
 }
 
+function canonicalGenreName(name) {
+  const clean = String(name || "").trim().replace(/\s+/g, " ");
+  const key = clean.toLowerCase().replace(/[-_]+/g, " ");
+  if (key === "sci fi" || key === "science fiction") return "Sci-Fi";
+  return clean;
+}
+
 function genreNamesFor(t) {
   return [...new Set([
     ...taxonomyNames(t.genres),
     ...(titleGenreNames.get(Number(t.id)) || [])
-  ])];
+  ].map(canonicalGenreName).filter(Boolean))];
+}
+
+// Search still understands the merged-away name.
+function genreSearchNamesFor(t) {
+  const names = genreNamesFor(t);
+  return names.includes("Sci-Fi") ? [...names, "Science fiction"] : names;
 }
 
 function collectionNamesFor(t) {
@@ -3828,7 +3944,7 @@ function render() {
       t.year,
       t.quality,
       rating === null ? "" : rating.toFixed(1),
-      ...genreNamesFor(t),
+      ...genreSearchNamesFor(t),
       ...collectionNamesFor(t)
     ];
     return searchable.some(value => String(value ?? "").toLowerCase().includes(q));
@@ -3862,8 +3978,16 @@ function render() {
 
   empty.hidden = items.length > 0;
 
-  if (!titles.length) status.textContent = "No titles in the catalog yet.";
-  else status.textContent = items.length + " title(s) shown";
+  if (!titles.length) {
+    status.textContent = "No titles in the catalog yet.";
+  } else if (browsing) {
+    const rowCards = rowsEl.querySelectorAll(".card").length;
+    status.textContent = titles.length + " titles in catalog · " +
+      rowCards + " cards in the rows below (some titles repeat across rows)" +
+      " — search or filter to see every title";
+  } else {
+    status.textContent = items.length + " of " + titles.length + " titles shown";
+  }
 }
 
 [genreFilter, yearFilter, ratingFilter, qualityFilter, sortSelect].forEach(select => {
@@ -4697,7 +4821,8 @@ function makeOverview(t) {
 // Genre and custom-category tags. Returns nothing when none are chosen,
 // so titles without any choice show no empty section.
 function makeTaxonomyChips(t) {
-  const genres = Array.isArray(t.genres) ? t.genres.filter(g => g && g.name) : [];
+  const genres = [...new Set((Array.isArray(t.genres) ? t.genres : [])
+    .map(g => canonicalGenreName(g && g.name)).filter(Boolean))];
   const groups = Array.isArray(t.custom_categories) ? t.custom_categories.filter(c => c && c.name) : [];
 
   if (!genres.length && !groups.length) return null;
@@ -4705,10 +4830,10 @@ function makeTaxonomyChips(t) {
   const wrap = document.createElement("div");
   wrap.className = "tax-chips";
 
-  genres.forEach(g => {
+  genres.forEach(name => {
     const chip = document.createElement("span");
     chip.className = "tax-chip";
-    chip.textContent = g.name;
+    chip.textContent = name;
     wrap.appendChild(chip);
   });
 
@@ -5958,7 +6083,7 @@ function suggestMatches(q) {
     let score = -1;
     if (lower.startsWith(q)) score = 0;
     else if (lower.includes(q)) score = 1;
-    else if ([...genreNamesFor(t), ...collectionNamesFor(t),
+    else if ([...genreSearchNamesFor(t), ...collectionNamesFor(t),
       String(t.category || ""), String(t.year || "")]
       .some(v => v.toLowerCase().includes(q))) score = 2;
     if (score >= 0) scored.push({t, score});
@@ -6557,6 +6682,7 @@ async function mergeServerLists() {
 
 async function onLoggedIn(user) {
   currentAccount = user;
+  setKfMemberState(true);
   renderAccountNav();
   if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
   renderAuthModal();
@@ -6654,15 +6780,17 @@ async function initAccount() {
     const data = await authApi("/api/auth/me");
     if (data.user) {
       currentAccount = data.user;
+      setKfMemberState(true);
       renderAccountNav();
       if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
       if (window.__kfThemeMemberState) window.__kfThemeMemberState(true);
       await mergeServerLists();
       if (window.__kfRefreshNotifUnread) window.__kfRefreshNotifUnread();
-    } else if (window.__kfThemeMemberState) {
-      window.__kfThemeMemberState(false);
+    } else {
+      setKfMemberState(false);
+      if (window.__kfThemeMemberState) window.__kfThemeMemberState(false);
     }
-  } catch (error) { /* guest mode */ }
+  } catch (error) { setKfMemberState(false); /* guest mode */ }
 }
 
 document.querySelector("[data-nav-account]").addEventListener("click", openAuth);
@@ -6751,6 +6879,7 @@ document.getElementById("authForm").addEventListener("submit", async event => {
 document.getElementById("authLogout").addEventListener("click", async () => {
   try { await authApi("/api/auth/logout", { method: "POST", body: "{}" }); } catch (error) {}
   currentAccount = null;
+  setKfMemberState(false);
   renderAccountNav();
   renderAuthModal();
   if (window.__kfRefreshCommentsAuth) window.__kfRefreshCommentsAuth();
@@ -8583,6 +8712,7 @@ profileEl("profilePasswordBtn").addEventListener("click", async () => {
 profileEl("profileLogout").addEventListener("click", async () => {
   try { await authApi("/api/auth/logout", { method: "POST", body: "{}" }); } catch (error) {}
   currentAccount = null;
+  setKfMemberState(false);
   profileData = null;
   closeProfile();
   renderAccountNav();
@@ -8607,6 +8737,7 @@ profileEl("profileDeleteBtn").addEventListener("click", async () => {
       method: "DELETE",
       body: JSON.stringify(hasPassword ? { password: value } : { confirm: value }) });
     currentAccount = null;
+    setKfMemberState(false);
     profileData = null;
     closeProfile();
     renderAccountNav();
