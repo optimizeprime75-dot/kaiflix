@@ -9167,6 +9167,7 @@ initAccount();
     android: "Android 7.0+",
     price: "Free",
     download: "https://github.com/optimizeprime75-dot/vm-player/releases/latest/download/VMPlayer.apk",
+    repo: "optimizeprime75-dot/vm-player", asset: "VMPlayer.apk", released: "",
     github: "https://github.com/optimizeprime75-dot/vm-player",
     about: "One player for all your video, music and online links — fast, clean and fully yours to customise.",
     features: [
@@ -9188,14 +9189,15 @@ initAccount();
     return [app.version, app.size, app.android, app.price].map(function(b){
       return '<span class="app-badge">'+esc(b)+'</span>';}).join("");
   }
-  grid.innerHTML = APPS.map(function(app){
+  function renderGrid(){ grid.innerHTML = APPS.map(function(app){
     return '<button type="button" class="app-card" data-app-id="'+esc(app.id)+'" aria-label="'+esc(app.name)+' details">'
       + '<img src="'+esc(app.logo)+'" alt="'+esc(app.name)+' logo" loading="lazy">'
       + '<span class="app-card-main"><span class="app-card-name">'+esc(app.name)+'</span>'
       + '<span class="app-card-tag">'+esc(app.tagline)+'</span>'
       + '<span class="app-badges">'+badges(app)+'</span></span>'
       + '<span class="app-card-chev" aria-hidden="true">›</span></button>';
-  }).join("");
+  }).join(""); }
+  renderGrid();
   grid.addEventListener("click", function(e){
     var card = e.target.closest("[data-app-id]");
     if (card) location.hash = "#apps/" + card.dataset.appId;
@@ -9217,6 +9219,7 @@ initAccount();
       + '<div class="app-panel"><h3>App info</h3><dl class="app-info">'
       + "<div><dt>Latest version</dt><dd>"+esc(app.version)+"</dd></div>"
       + "<div><dt>Download size</dt><dd>"+esc(app.size)+"</dd></div>"
+      + (app.released ? "<div><dt>Released</dt><dd>"+esc(app.released)+"</dd></div>" : "")
       + "<div><dt>Requires</dt><dd>"+esc(app.android)+"</dd></div>"
       + "<div><dt>Price</dt><dd>"+esc(app.price)+", no ads</dd></div>"
       + '</dl></div>'
@@ -9241,17 +9244,74 @@ initAccount();
       appDetailPage.style.display = "none";
     }
   }
+
+  /* Auto-update: when an apps page is opened, refresh version/size/date/
+     download from the app's GitHub latest release, once per session
+     (sessionStorage cache, 1h). Static values stay until data arrives;
+     any failure silently keeps the static fallback. */
+  var RELEASE_TTL = 60 * 60 * 1000;
+  function fmtSize(bytes){
+    if (!bytes || bytes <= 0) return null;
+    var mb = bytes / (1024 * 1024);
+    return (mb >= 100 ? Math.round(mb) : mb.toFixed(1)) + " MB";
+  }
+  function fmtDate(iso){
+    var d = new Date(iso);
+    if (isNaN(d)) return null;
+    var m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return d.getDate() + " " + m[d.getMonth()] + " " + d.getFullYear();
+  }
+  function applyRelease(app, rel){
+    if (!rel || !rel.version) return;
+    app.version = rel.version;
+    if (rel.size) app.size = rel.size;
+    if (rel.download) app.download = rel.download;
+    if (rel.released) app.released = rel.released;
+    renderGrid();
+    if (location.hash === "#apps/" + app.id) renderDetail(app);
+  }
+  function refreshApp(app){
+    if (!app.repo || app._refreshing) return;
+    var key = "kfAppRelease:" + app.repo;
+    try {
+      var cached = JSON.parse(sessionStorage.getItem(key) || "null");
+      if (cached && cached.ts && (Date.now() - cached.ts) < RELEASE_TTL){
+        applyRelease(app, cached.rel); return;
+      }
+    } catch (e) {}
+    app._refreshing = true;
+    fetch("https://api.github.com/repos/" + app.repo + "/releases/latest",
+          {headers: {"Accept": "application/vnd.github+json"}})
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(j){
+        var asset = (j.assets || []).filter(function(a){
+          return a.name === (app.asset || "VMPlayer.apk"); })[0];
+        var rel = {
+          version: j.tag_name || null,
+          size: asset ? fmtSize(asset.size) : null,
+          download: asset ? asset.browser_download_url : null,
+          released: fmtDate(j.published_at)
+        };
+        if (!rel.version) return;
+        try { sessionStorage.setItem(key, JSON.stringify({ts: Date.now(), rel: rel})); } catch (e) {}
+        applyRelease(app, rel);
+      })
+      .catch(function(){ /* offline / rate-limit: keep static fallback */ })
+      .then(function(){ app._refreshing = false; });
+  }
+  function refreshApps(){ APPS.forEach(refreshApp); }
+
   function handle(){
     var hash = location.hash || "";
     if (hash === "#apps"){
       document.title = "KaiFlix Development Apps — KaiFlix";
-      show("list");
+      show("list"); refreshApps();
     } else if (hash.indexOf("#apps/") === 0){
       var app = APPS.filter(function(a){return a.id === hash.slice(6);})[0];
       if (!app){ location.hash = "#apps"; return; }
       renderDetail(app);
       document.title = app.name + " — KaiFlix Development Apps";
-      show("detail");
+      show("detail"); refreshApps();
     } else {
       hide();
     }
