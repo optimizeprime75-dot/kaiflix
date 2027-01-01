@@ -472,6 +472,15 @@ body::before,body::after{will-change:transform}
 .watchlist-detail-btn.active svg{fill:currentColor}
 .watchlist-detail-btn:focus-visible{outline:none;box-shadow:var(--lg-rim),0 0 0 3px rgba(232,189,104,.25)}
 .detail-watchlist{margin:4px 0 14px}
+.detail-watchlist.detail-actions{display:flex;gap:12px;flex-wrap:wrap}
+.detail-watchlist.detail-actions .hero-secondary{flex:1}
+.title-report-btn{white-space:nowrap}
+.movie-actions .watchlist-detail-btn,.detail-actions .watchlist-detail-btn{flex:1.35}
+.movie-actions .title-report-btn,.detail-actions .title-report-btn{flex:.85}
+@media(max-width:600px){
+  .detail-watchlist.detail-actions{flex-direction:column}
+  .detail-watchlist.detail-actions .hero-secondary{flex:none;width:100%}
+}
 .more-like{margin-top:34px}
 @media(max-width:600px){
   .filter-bar{gap:8px}
@@ -3069,6 +3078,19 @@ function toggleWatchlist(t) {
   }
 }
 
+function makeTitleReportButton(t) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "hero-secondary title-report-btn";
+  btn.textContent = "⚑ Report";
+  btn.setAttribute("aria-label", "Report a problem with " + (t.title || "this title"));
+  btn.addEventListener("click", () => openReport({
+    type: t.category,
+    name: t.title || ""
+  }));
+  return btn;
+}
+
 function makeWatchlistButton(t, detailStyle) {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -5631,6 +5653,7 @@ function renderMovieDetails(t) {
   if (watch) actions.appendChild(makeWatchLink(watch, "▶ Watch Now", "hero-primary", "/watch/" + encodeURIComponent(t.id)));
   if (download) actions.appendChild(makeLink(download, "↓ Download", "hero-secondary"));
   actions.appendChild(makeWatchlistButton(t, true));
+  actions.appendChild(makeTitleReportButton(t));
   info.appendChild(actions);
 
   content.appendChild(info);
@@ -5739,8 +5762,12 @@ async function openTitle(id) {
     if (castLine) description.appendChild(castLine);
 
     const watchlistWrap = document.createElement("div");
-    watchlistWrap.className = "detail-watchlist";
+    watchlistWrap.className = "detail-watchlist" +
+      (t.category === "Anime" ? " detail-actions" : "");
     watchlistWrap.appendChild(makeWatchlistButton(t, true));
+    if (t.category === "Anime") {
+      watchlistWrap.appendChild(makeTitleReportButton(t));
+    }
     description.appendChild(watchlistWrap);
 
     const intro = document.createElement("p");
