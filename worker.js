@@ -339,6 +339,24 @@ async function exists(db, table, id) {
   return Boolean(result);
 }
 
+// Latest Added follows titles.latest_at: set when a title is added and
+// bumped only when a Watch/Download link really changes (title or episode).
+// If migration 0014 has not run yet, writes/reads fall back to created_at
+// behaviour instead of breaking the site.
+function isMissingLatestAt(error) {
+  return /latest_at|no such column/i.test(String(error?.message || error || ""));
+}
+
+async function bumpTitleLatest(db, titleId) {
+  try {
+    await db.prepare(
+      "UPDATE titles SET latest_at = CURRENT_TIMESTAMP WHERE id = ?"
+    ).bind(titleId).run();
+  } catch (error) {
+    if (!isMissingLatestAt(error)) throw error;
+  }
+}
+
 /* ============================================================
    VISITOR REPORT SYSTEM
    - Visitors may only SUBMIT reports (POST /api/reports).
@@ -837,11 +855,21 @@ async function handleSitemap(request, env) {
   let rows;
 
   try {
-    const result = await env.DB.prepare(
-      `SELECT id, created_at FROM titles
-       ORDER BY id ASC
-       LIMIT ${SITEMAP_MAX_URLS - 1}`
-    ).all();
+    let result;
+    try {
+      result = await env.DB.prepare(
+        `SELECT id, created_at, latest_at FROM titles
+         ORDER BY id ASC
+         LIMIT ${SITEMAP_MAX_URLS - 1}`
+      ).all();
+    } catch (error) {
+      if (!isMissingLatestAt(error)) throw error;
+      result = await env.DB.prepare(
+        `SELECT id, created_at FROM titles
+         ORDER BY id ASC
+         LIMIT ${SITEMAP_MAX_URLS - 1}`
+      ).all();
+    }
 
     rows = result.results;
   } catch (error) {
@@ -860,9 +888,8 @@ async function handleSitemap(request, env) {
   let newest = "";
 
   for (const row of rows) {
-    const day = typeof row.created_at === "string"
-      ? row.created_at.slice(0, 10)
-      : "";
+    const stamp = row.latest_at || row.created_at;
+    const day = typeof stamp === "string" ? stamp.slice(0, 10) : "";
 
     if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day > newest) newest = day;
   }
@@ -876,9 +903,8 @@ async function handleSitemap(request, env) {
   for (const row of rows) {
     const id = validPositiveInteger(row.id);
     if (!id) continue;
-    const day = typeof row.created_at === "string"
-      ? row.created_at.slice(0, 10)
-      : "";
+    const stamp = row.latest_at || row.created_at;
+    const day = typeof stamp === "string" ? stamp.slice(0, 10) : "";
     entries.push(
       `  <url>\n    <loc>${SITE_URL}/title/${id}</loc>` +
         (/^\d{4}-\d{2}-\d{2}$/.test(day) ? `\n    <lastmod>${day}</lastmod>` : "") +
@@ -3690,13 +3716,26 @@ export default {
 
       // GET all catalog titles, including IMDb ratings.
       if (path === "/api/titles" && request.method === "GET") {
-        const result = await env.DB.prepare(
-          `SELECT id, title, category, year, poster_url,
-                  watch_url, download_url, quality, imdb_rating, created_at,
-                  director, runtime_minutes, language, trailer_url, "cast"
-           FROM titles
-           ORDER BY created_at DESC, id DESC`
-        ).all();
+        let result;
+        try {
+          result = await env.DB.prepare(
+            `SELECT id, title, category, year, poster_url,
+                    watch_url, download_url, quality, imdb_rating, created_at,
+                    latest_at,
+                    director, runtime_minutes, language, trailer_url, "cast"
+             FROM titles
+             ORDER BY COALESCE(latest_at, created_at) DESC, id DESC`
+          ).all();
+        } catch (error) {
+          if (!isMissingLatestAt(error)) throw error;
+          result = await env.DB.prepare(
+            `SELECT id, title, category, year, poster_url,
+                    watch_url, download_url, quality, imdb_rating, created_at,
+                    director, runtime_minutes, language, trailer_url, "cast"
+             FROM titles
+             ORDER BY created_at DESC, id DESC`
+          ).all();
+        }
 
         return json(result.results);
       }
@@ -3714,12 +3753,12 @@ export default {
         const badChoice = await checkTaxonomyChoices(env.DB, t);
         if (badChoice) return json({ error: badChoice }, 400);
 
-        const result = await env.DB.prepare(
+        const insertTitle = (withLatest) => env.DB.prepare(
           `INSERT INTO titles
            (title, category, year, poster_url, watch_url,
             download_url, quality, imdb_rating, description, backdrop_url,
-            director, runtime_minutes, language, trailer_url, "cast")
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            director, runtime_minutes, language, trailer_url, "cast"${withLatest ? ", latest_at" : ""})
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${withLatest ? ", CURRENT_TIMESTAMP" : ""})`
         ).bind(
           t.title,
           t.category,
@@ -3737,6 +3776,13 @@ export default {
           t.trailer_url ?? null,
           t.cast ?? null
         ).run();
+        let result;
+        try {
+          result = await insertTitle(true);
+        } catch (error) {
+          if (!isMissingLatestAt(error)) throw error;
+          result = await insertTitle(false);
+        }
 
         await saveTaxonomyChoices(env.DB, result.meta.last_row_id, t, true);
 
@@ -3780,11 +3826,12 @@ export default {
           const badChoice = await checkTaxonomyChoices(env.DB, t);
           if (badChoice) return json({ error: badChoice }, 400);
 
-          await env.DB.prepare(
+          const updateTitle = (withLatest) => env.DB.prepare(
             `UPDATE titles
              SET title = ?, category = ?, year = ?, poster_url = ?,
                  watch_url = ?, download_url = ?, quality = ?,
                  imdb_rating = ?,
+                 ${withLatest ? "latest_at = CASE WHEN watch_url IS NOT ? OR download_url IS NOT ? THEN CURRENT_TIMESTAMP ELSE latest_at END," : ""}
                  description = CASE WHEN ? = 1 THEN ? ELSE description END,
                  backdrop_url = CASE WHEN ? = 1 THEN ? ELSE backdrop_url END,
                  director = CASE WHEN ? = 1 THEN ? ELSE director END,
@@ -3802,6 +3849,7 @@ export default {
             t.download_url,
             t.quality,
             t.imdb_rating,
+            ...(withLatest ? [t.watch_url, t.download_url] : []),
             t.description !== undefined ? 1 : 0,
             t.description ?? null,
             t.backdrop_url !== undefined ? 1 : 0,
@@ -3818,6 +3866,12 @@ export default {
             t.cast ?? null,
             id
           ).run();
+          try {
+            await updateTitle(true);
+          } catch (error) {
+            if (!isMissingLatestAt(error)) throw error;
+            await updateTitle(false);
+          }
 
           await saveTaxonomyChoices(env.DB, id, t, false);
 
@@ -4021,6 +4075,13 @@ export default {
             e.download_url
           ).run();
 
+          if (e.watch_url || e.download_url) {
+            const season = await env.DB.prepare(
+              "SELECT title_id FROM seasons WHERE id = ?"
+            ).bind(seasonId).first();
+            if (season) await bumpTitleLatest(env.DB, season.title_id);
+          }
+
           return json({
             success: true,
             id: result.meta.last_row_id,
@@ -4054,7 +4115,10 @@ export default {
           const checked = validateEpisode(parsed.body);
           if (checked.error) return json({ error: checked.error }, 400);
 
-          if (!(await exists(env.DB, "episodes", id))) {
+          const existingEpisode = await env.DB.prepare(
+            "SELECT season_id, watch_url, download_url FROM episodes WHERE id = ?"
+          ).bind(id).first();
+          if (!existingEpisode) {
             return json({ error: "Episode not found" }, 404);
           }
 
@@ -4072,6 +4136,14 @@ export default {
             e.download_url,
             id
           ).run();
+
+          if (existingEpisode.watch_url !== e.watch_url ||
+              existingEpisode.download_url !== e.download_url) {
+            const season = await env.DB.prepare(
+              "SELECT title_id FROM seasons WHERE id = ?"
+            ).bind(existingEpisode.season_id).first();
+            if (season) await bumpTitleLatest(env.DB, season.title_id);
+          }
 
           return json({
             success: true,
