@@ -33,6 +33,16 @@ function validUrl(value) {
   }
 }
 
+// Watch links may be pasted as a whole iframe embed code in admin;
+// store only its src. Plain links pass through validUrl unchanged.
+function validWatchUrl(value) {
+  if (typeof value === "string") {
+    const iframe = value.match(/<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
+    if (iframe) value = (iframe[1] || iframe[2] || iframe[3] || "").replace(/&amp;/gi, "&");
+  }
+  return validUrl(value);
+}
+
 // Trailer links must be YouTube. Accepts watch, youtu.be, embed and
 // shorts URLs and normalizes them to https://www.youtube.com/watch?v=ID.
 // Returns null for empty, false for anything that is not a YouTube video.
@@ -103,7 +113,7 @@ function validateTitle(body) {
   }
 
   const poster_url = validUrl(body.poster_url);
-  const watch_url = validUrl(body.watch_url);
+  const watch_url = validWatchUrl(body.watch_url);
   const download_url = validUrl(body.download_url);
 
   if (poster_url === false || watch_url === false || download_url === false) {
@@ -305,7 +315,7 @@ function validateEpisode(body) {
         ? body.title.trim().slice(0, 200)
         : false;
 
-  const watch_url = validUrl(body.watch_url);
+  const watch_url = validWatchUrl(body.watch_url);
   const download_url = validUrl(body.download_url);
 
   if (

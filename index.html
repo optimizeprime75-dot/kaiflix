@@ -3200,15 +3200,25 @@ function makeLink(url, label, className) {
   return link;
 }
 
-/* Play4U detection: one Watch URL field in admin. A play4u.org link
-   opens the KaiFlix player page; any other link opens externally. */
+/* Provider-player detection: one Watch URL field in admin. A
+   play4u.org, hdplay4u.tv or hdplay4u.net link opens the KaiFlix
+   player page; any other link opens externally. Admin may paste a
+   whole iframe embed code, so pull its src out before checking. */
+function watchUrlValue(value) {
+  const text = String(value || "").trim();
+  const iframe = text.match(/<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
+  return (iframe ? (iframe[1] || iframe[2] || iframe[3] || "") : text)
+    .replace(/&amp;/gi, "&").trim();
+}
+
 function play4uUrl(value) {
-  const url = safeUrl(value);
+  const url = safeUrl(watchUrlValue(value));
   if (!url) return "";
   try {
     const u = new URL(url);
     const host = u.hostname.toLowerCase();
-    if (["play4u.org", "www.play4u.org", "hdplay4u.tv", "www.hdplay4u.tv"].includes(host)) {
+    if (["play4u.org", "www.play4u.org", "hdplay4u.tv", "www.hdplay4u.tv",
+         "hdplay4u.net", "www.hdplay4u.net"].includes(host)) {
       u.protocol = "https:";
       // A /watch/ttXXXXXXX address is Play4U's full title page (header,
       // search, details). Their embed address is the IMDb ID at the root,
@@ -3237,7 +3247,7 @@ function makeWatchLink(url, label, className, playerAddress) {
     });
     return link;
   }
-  return makeLink(url, label, className);
+  return makeLink(watchUrlValue(url), label, className);
 }
 
 function makePoster(url, title) {
@@ -4220,7 +4230,7 @@ function updateHeroInfo() {
   actions.className = "hero-actions";
 
   if (t.category === "Movie") {
-    const watch = safeUrl(t.watch_url);
+    const watch = safeUrl(watchUrlValue(t.watch_url));
     if (watch) actions.appendChild(makeWatchLink(watch, "▶ Watch", "hero-primary", "/watch/" + encodeURIComponent(t.id)));
 
     const download = safeUrl(t.download_url);
@@ -5645,7 +5655,7 @@ function renderMovieDetails(t) {
     info.append(storyHeading, storyText);
   }
 
-  const watch = safeUrl(t.watch_url);
+  const watch = safeUrl(watchUrlValue(t.watch_url));
   const download = safeUrl(t.download_url);
 
   const actions = document.createElement("div");
@@ -5918,7 +5928,7 @@ async function openSeason(id) {
       const actions = document.createElement("div");
       actions.className = "episode-actions";
 
-      const watch = safeUrl(ep.watch_url);
+      const watch = safeUrl(watchUrlValue(ep.watch_url));
       const download = safeUrl(ep.download_url);
 
       if (watch) actions.appendChild(makeWatchLink(watch, "▶ Watch", "watch", "/watch/episode/" + encodeURIComponent(ep.id)));
@@ -6403,7 +6413,7 @@ function renderPlayer(heading, meta, embedUrl, actions) {
 function playerUnavailable(heading, detailAddress) {
   showPlayerShell(heading || "KaiFlix Player", "");
   document.getElementById("playerStatus").textContent =
-    "This title does not have a Play4U player link. Open the details page to watch it from the watch link.";
+    "This title does not have a KaiFlix player link. Open the details page to watch it from the watch link.";
   // Message only; Back returns to the previous page.
 }
 

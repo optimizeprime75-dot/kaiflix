@@ -596,8 +596,8 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div class="field-row">
 <div>
 <label for="watch">Watch URL (optional)</label>
-<input id="watch" type="url" placeholder="https://play4u.org/video/... or https://example.com/watch">
-<p class="hint">One watch link only. A play4u.org link opens the KaiFlix player page; any other link opens externally.</p>
+<input id="watch" type="text" inputmode="url" placeholder="https://hdplay4u.net/series/... or paste iframe embed code">
+<p class="hint">One watch link only. Paste a link or a whole iframe embed code; play4u.org, hdplay4u.tv and hdplay4u.net open the KaiFlix player page, any other link opens externally.</p>
 </div>
 <div>
 <label for="download">Download URL (optional)</label>
@@ -710,8 +710,8 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div class="field-row">
 <div>
 <label for="editWatch">Watch URL</label>
-<input id="editWatch" type="url" placeholder="https://play4u.org/video/... or https://example.com/watch">
-<p class="hint">One watch link only. A play4u.org link opens the KaiFlix player page; any other link opens externally.</p>
+<input id="editWatch" type="text" inputmode="url" placeholder="https://hdplay4u.net/series/... or paste iframe embed code">
+<p class="hint">One watch link only. Paste a link or a whole iframe embed code; play4u.org, hdplay4u.tv and hdplay4u.net open the KaiFlix player page, any other link opens externally.</p>
 </div>
 <div>
 <label for="editDownload">Download URL</label>
@@ -797,8 +797,8 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <input id="episodeTitle" maxlength="200" placeholder="Episode name">
 
 <label for="episodeWatch">Watch URL</label>
-<input id="episodeWatch" type="url" placeholder="https://play4u.org/video/... or https://example.com/watch">
-<p class="hint">One watch link only. A play4u.org link opens the KaiFlix player page; any other link opens externally.</p>
+<input id="episodeWatch" type="text" inputmode="url" placeholder="https://hdplay4u.net/series/... or paste iframe embed code">
+<p class="hint">One watch link only. Paste a link or a whole iframe embed code; play4u.org, hdplay4u.tv and hdplay4u.net open the KaiFlix player page, any other link opens externally.</p>
 
 <label for="episodeDownload">Download URL</label>
 <input id="episodeDownload" type="url" placeholder="https://example.com/download">
@@ -1014,6 +1014,11 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 </nav>
 <script>
 const $=id=>document.getElementById(id);
+function normalizeWatchLink(value){
+  const text=String(value||"").trim();
+  const iframe=text.match(/<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
+  return (iframe?(iframe[1]||iframe[2]||iframe[3]||""):text).replace(/&amp;/gi,"&").trim();
+}
 const API="/api";
 let titles=[];
 let editingId=null;
@@ -1423,7 +1428,7 @@ $("addForm").addEventListener("submit",async e=>{
     year:$("year").value||null,
     imdb_rating:rating,
     poster_url:$("poster").value.trim()||null,
-    watch_url:$("watch").value.trim()||null,
+    watch_url:normalizeWatchLink($("watch").value)||null,
     download_url:$("download").value.trim()||null,
     backdrop_url:$("backdrop").value.trim()||null,
     description:$("description").value.trim()||null,
@@ -1473,7 +1478,7 @@ $("editForm").addEventListener("submit",async e=>{
     year:$("editYear").value||null,
     imdb_rating:rating,
     poster_url:$("editPoster").value.trim()||null,
-    watch_url:$("editWatch").value.trim()||null,
+    watch_url:normalizeWatchLink($("editWatch").value)||null,
     download_url:$("editDownload").value.trim()||null
   };
   const extraBackdrop=$("editBackdrop").value.trim();
@@ -1677,7 +1682,7 @@ $("episodeForm").addEventListener("submit",async e=>{
   const body={
     episode_number:$("episodeNumber").value,
     title:$("episodeTitle").value.trim()||null,
-    watch_url:$("episodeWatch").value.trim()||null,
+    watch_url:normalizeWatchLink($("episodeWatch").value)||null,
     download_url:$("episodeDownload").value.trim()||null
   };
   const opts=adminOptions(id?"PUT":"POST",body);
